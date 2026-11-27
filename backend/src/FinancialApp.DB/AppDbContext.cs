@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Subcategory> Subcategories => Set<Subcategory>();
     public DbSet<Operation> Operations => Set<Operation>();
     public DbSet<AuthToken> AuthTokens => Set<AuthToken>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.HasSequence<int>("subcategories_id_seq").StartsAt(IdRanges.SubcategoriesStart).HasMax(IdRanges.SubcategoriesEnd);
         modelBuilder.HasSequence<int>("operations_id_seq").StartsAt(IdRanges.OperationsStart).HasMax(IdRanges.OperationsEnd);
         modelBuilder.HasSequence<int>("auth_tokens_id_seq").StartsAt(IdRanges.AuthTokensStart).HasMax(IdRanges.AuthTokensEnd);
+        modelBuilder.HasSequence<int>("exchange_rates_id_seq").StartsAt(IdRanges.ExchangeRatesStart).HasMax(IdRanges.ExchangeRatesEnd);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

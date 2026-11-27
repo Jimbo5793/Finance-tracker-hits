@@ -19,4 +19,7 @@ public static class IdRanges
     
     public const int SubcategoriesStart = 15000001;
     public const int SubcategoriesEnd = 15999999;
+    
+    public const int ExchangeRatesStart = 16000001;
+    public const int ExchangeRatesEnd = 16999999;
 }

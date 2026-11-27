@@ -31,6 +31,10 @@ namespace FinancialApp.DB.Migrations
                 .StartsAt(12000001L)
                 .HasMax(12999999L);
 
+            modelBuilder.HasSequence<int>("exchange_rates_id_seq")
+                .StartsAt(16000001L)
+                .HasMax(16999999L);
+
             modelBuilder.HasSequence<int>("operations_id_seq")
                 .StartsAt(13000001L)
                 .HasMax(13999999L);
@@ -241,6 +245,50 @@ namespace FinancialApp.DB.Migrations
                             Code = "IDR",
                             Name = "Indonesian Rupiah",
                             Symbol = "Rp"
+                        });
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.ExchangeRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('exchange_rates_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "exchange_rates_id_seq");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency_code");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("fetched_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("rate");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("rate_date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CurrencyCode", "RateDate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_exchange_rates_currency_date");
+
+                    b.ToTable("exchange_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_exchange_rates_id_range", "id BETWEEN 16000001 AND 16999999");
+
+                            t.HasCheckConstraint("ck_exchange_rates_rate", "rate > 0");
                         });
                 });
 
@@ -520,6 +568,17 @@ namespace FinancialApp.DB.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.ExchangeRate", b =>
+                {
+                    b.HasOne("FinancialApp.DB.Entities.Currency", "Currency")
+                        .WithMany()
+                        .HasForeignKey("CurrencyCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Currency");
                 });
 
             modelBuilder.Entity("FinancialApp.DB.Entities.Operation", b =>
