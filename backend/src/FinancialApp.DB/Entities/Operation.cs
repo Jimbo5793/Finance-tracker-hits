@@ -7,6 +7,7 @@ public class Operation
 
     public int Id { get; set; }
     public int WalletId { get; set; }
+    public int? ToWalletId { get; set; }
     public string Type { get; set; } = OperationTypes.Expense;
     public string Title { get; set; } = "";
     public decimal Amount { get; set; }
@@ -16,7 +17,12 @@ public class Operation
     public bool? IsMandatory { get; set; }
     public string? Comment { get; set; }
     public decimal? TaxAmount { get; set; }
+    public decimal? ToAmount { get; set; }
+    public decimal? ConversionRate { get; set; }
+    public DateOnly? RateDate { get; set; }
+
     public Wallet? Wallet { get; set; }
+    public Wallet? ToWallet { get; set; }
     public Category? Category { get; set; }
     public Subcategory? Subcategory { get; set; }
 }

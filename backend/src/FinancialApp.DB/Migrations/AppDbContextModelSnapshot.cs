@@ -315,6 +315,10 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("comment");
 
+                    b.Property<decimal?>("ConversionRate")
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("exchange_rate");
+
                     b.Property<bool?>("IsMandatory")
                         .HasColumnType("boolean")
                         .HasColumnName("is_mandatory");
@@ -324,6 +328,10 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("timestamptz")
                         .HasColumnName("occurred_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly?>("RateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("rate_date");
 
                     b.Property<int?>("SubcategoryId")
                         .HasColumnType("integer")
@@ -338,6 +346,14 @@ namespace FinancialApp.DB.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("title");
+
+                    b.Property<decimal?>("ToAmount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("to_amount");
+
+                    b.Property<int?>("ToWalletId")
+                        .HasColumnType("integer")
+                        .HasColumnName("to_wallet_id");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -357,6 +373,9 @@ namespace FinancialApp.DB.Migrations
                     b.HasIndex("SubcategoryId")
                         .HasDatabaseName("ix_operations_subcategory");
 
+                    b.HasIndex("ToWalletId")
+                        .HasDatabaseName("ix_operations_to_wallet");
+
                     b.HasIndex("SubcategoryId", "CategoryId");
 
                     b.HasIndex("WalletId", "OccurredAt")
@@ -368,6 +387,10 @@ namespace FinancialApp.DB.Migrations
 
                             t.HasCheckConstraint("ck_operations_comment_length", "char_length(comment) <= 200");
 
+                            t.HasCheckConstraint("ck_operations_conversion_rate", "exchange_rate IS NULL OR exchange_rate > 0");
+
+                            t.HasCheckConstraint("ck_operations_conversion_together", "(to_amount IS NULL AND exchange_rate IS NULL AND rate_date IS NULL) OR (type = 'transfer' AND to_amount IS NOT NULL AND exchange_rate IS NOT NULL AND rate_date IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_operations_id_range", "id BETWEEN 13000001 AND 13999999");
 
                             t.HasCheckConstraint("ck_operations_mandatory", "(type = 'expense' AND is_mandatory IS NOT NULL) OR (type <> 'expense' AND is_mandatory IS NULL)");
@@ -378,7 +401,13 @@ namespace FinancialApp.DB.Migrations
 
                             t.HasCheckConstraint("ck_operations_title_length", "char_length(title) BETWEEN 1 AND 100");
 
-                            t.HasCheckConstraint("ck_operations_type", "type IN ('income', 'expense')");
+                            t.HasCheckConstraint("ck_operations_to_amount", "to_amount IS NULL OR to_amount > 0");
+
+                            t.HasCheckConstraint("ck_operations_transfer_no_category", "type <> 'transfer' OR (category_id IS NULL AND subcategory_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_operations_transfer_wallets", "(type = 'transfer' AND to_wallet_id IS NOT NULL AND to_wallet_id <> wallet_id) OR (type <> 'transfer' AND to_wallet_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_operations_type", "type IN ('income', 'expense', 'transfer')");
                         });
                 });
 
@@ -588,6 +617,11 @@ namespace FinancialApp.DB.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("FinancialApp.DB.Entities.Wallet", "ToWallet")
+                        .WithMany()
+                        .HasForeignKey("ToWalletId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FinancialApp.DB.Entities.Wallet", "Wallet")
                         .WithMany()
                         .HasForeignKey("WalletId")
@@ -603,6 +637,8 @@ namespace FinancialApp.DB.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Subcategory");
+
+                    b.Navigation("ToWallet");
 
                     b.Navigation("Wallet");
                 });
