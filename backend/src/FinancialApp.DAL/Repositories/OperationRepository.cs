@@ -42,9 +42,12 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
             {
                 operation.WalletId,
                 operation.Type,
+                operation.Title,
                 operation.Amount,
                 Date = DateOnly.FromDateTime(operation.OccurredAt),
                 operation.CategoryId,
+                operation.SubcategoryId,
+                Mandatory = operation.IsMandatory,
                 operation.Comment,
                 operation.TaxAmount,
             }, JsonSerializerOptions.Web),

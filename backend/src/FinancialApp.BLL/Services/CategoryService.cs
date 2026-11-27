@@ -26,37 +26,30 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
         }
 
         var list = await categories.GetByUserAsync(userId, filter, ct);
-        return GetCategoriesResult.Found(list.Select(ToDto).ToList());
+        return GetCategoriesResult.Found(list.Select(ToTree).ToList());
     }
 
     public async Task<CreateCategoryResult> CreateAsync(int userId, CreateCategoryRequest request, CancellationToken ct = default)
     {
         var errors = new Dictionary<string, List<string>>();
-        void Fail(string field, string message)
-        {
-            if (!errors.TryGetValue(field, out var list)) errors[field] = list = [];
-            list.Add(message);
-        }
+        void Fail(string field, string message) => AddError(errors, field, message);
 
         var kind = ValidateKind(request.Kind, Fail);
         var icon = ValidateIcon(request.Icon, Fail);
         var name = ValidateName(request.Name, Fail);
-        var mandatory = ValidateMandatory(request.Mandatory, kind, Fail);
 
-        // Only check for a duplicate once name and kind are both valid; the same name is fine for another kind.
         if (name is not null && kind is not null && await categories.NameExistsAsync(userId, kind, name, ct))
             Fail("name", NameTakenMessage(name, kind));
 
         if (errors.Count > 0)
-            return Invalid(errors);
+            return CreateCategoryResult.Invalid(ToArrays(errors));
 
         var category = new Category
         {
-            UserId = userId, // always the logged-in user, never anything from the request
+            UserId = userId,
             Name = name!,
             Icon = icon!,
             Kind = kind!,
-            IsMandatory = mandatory,
         };
 
         try
@@ -65,13 +58,60 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
         }
         catch (CategoryNameTakenException)
         {
-            // Someone created the same category between our check and the insert.
             Fail("name", NameTakenMessage(category.Name, category.Kind));
-            return Invalid(errors);
+            return CreateCategoryResult.Invalid(ToArrays(errors));
         }
 
-        return CreateCategoryResult.Created(ToDto(category));
+        return CreateCategoryResult.Created(new CategoryDto(category.Id, category.Name, category.Icon, category.Kind));
     }
+
+    public async Task<CreateSubcategoryResult> CreateSubcategoryAsync(
+        int userId, int parentId, CreateSubcategoryRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, List<string>>();
+        void Fail(string field, string message) => AddError(errors, field, message);
+
+        var parent = await categories.GetForUserAsync(parentId, userId, ct);
+        if (parent is null)
+            Fail("parentId", "Parent category not found.");
+
+        var name = ValidateName(request.Name, Fail);
+        var mandatory = ValidateMandatory(request.Mandatory, parent?.Kind, Fail);
+
+        if (name is not null && parent is not null && await categories.SubcategoryNameExistsAsync(parent.Id, name, ct))
+            Fail("name", SubcategoryNameTakenMessage(name, parent));
+
+        if (errors.Count > 0)
+            return CreateSubcategoryResult.Invalid(ToArrays(errors));
+
+        var subcategory = new Subcategory
+        {
+            ParentId = parent!.Id,
+            Name = name!,
+            IsMandatory = mandatory ?? false,
+        };
+
+        try
+        {
+            await categories.CreateSubcategoryWithAuditAsync(subcategory, userId, ct);
+        }
+        catch (SubcategoryNameTakenException)
+        {
+            Fail("name", SubcategoryNameTakenMessage(subcategory.Name, parent));
+            return CreateSubcategoryResult.Invalid(ToArrays(errors));
+        }
+
+        return CreateSubcategoryResult.Created(ToSubcategoryDto(subcategory, parent.Kind));
+    }
+
+    private static void AddError(Dictionary<string, List<string>> errors, string field, string message)
+    {
+        if (!errors.TryGetValue(field, out var list)) errors[field] = list = [];
+        list.Add(message);
+    }
+
+    private static Dictionary<string, string[]> ToArrays(Dictionary<string, List<string>> errors) =>
+        errors.ToDictionary(e => e.Key, e => e.Value.ToArray());
 
     private static string? ValidateKind(string? value, Action<string, string> fail)
     {
@@ -87,11 +127,8 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
         return kind;
     }
 
-    /// <summary>
-    /// Expense categories: true or false, missing means false. Income categories have no flag:
-    /// missing, null or false is fine (stored as none), true is an error.
-    /// </summary>
-    private static bool? ValidateMandatory(JsonElement? value, string? kind, Action<string, string> fail)
+
+    private static bool? ValidateMandatory(JsonElement? value, string? parentKind, Action<string, string> fail)
     {
         bool? flag;
         switch (value?.ValueKind)
@@ -107,10 +144,10 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
                 return null;
         }
 
-        if (kind == CategoryKinds.Income)
+        if (parentKind == CategoryKinds.Income)
         {
             if (flag == true)
-                fail("mandatory", "Only expense categories can be mandatory.");
+                fail("mandatory", "Only subcategories of expense categories can be mandatory.");
             return null;
         }
 
@@ -130,11 +167,7 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
             fail("icon", "Icon must be a single emoji.");
         return icon;
     }
-
-    /// <summary>
-    /// Exactly one user-visible character (so flags, skin tones and family emoji count as one),
-    /// and that character is an emoji: a symbol like 🍔, or anything with the emoji presentation selector like ❤️ or 1️⃣.
-    /// </summary>
+    
     private static bool IsSingleEmoji(string value)
     {
         if (new StringInfo(value).LengthInTextElements != 1)
@@ -166,7 +199,6 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
         return name;
     }
 
-    /// <summary>Accept any capitalisation, return the canonical spelling, or null if not a kind.</summary>
     private static string? FindKind(string value) =>
         CategoryKinds.All.FirstOrDefault(k => string.Equals(k, value.Trim(), StringComparison.OrdinalIgnoreCase));
 
@@ -176,8 +208,13 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
     private static string NameTakenMessage(string name, string kind) =>
         $"You already have an {kind} category called \"{name}\".";
 
-    private static CategoryDto ToDto(Category c) => new(c.Id, c.Name, c.Icon, c.Kind, c.IsMandatory);
+    private static string SubcategoryNameTakenMessage(string name, Category parent) =>
+        $"\"{name}\" already exists in {parent.Name}. Choose a different name.";
 
-    private static CreateCategoryResult Invalid(Dictionary<string, List<string>> errors) =>
-        CreateCategoryResult.Invalid(errors.ToDictionary(e => e.Key, e => e.Value.ToArray()));
+    private static CategoryTreeDto ToTree(Category c) => new(
+        c.Id, c.Name, c.Icon, c.Kind,
+        c.Subcategories.Select(s => ToSubcategoryDto(s, c.Kind)).ToList());
+
+    private static SubcategoryDto ToSubcategoryDto(Subcategory s, string parentKind) =>
+        new(s.Id, s.ParentId, s.Name, parentKind == CategoryKinds.Income ? null : s.IsMandatory);
 }

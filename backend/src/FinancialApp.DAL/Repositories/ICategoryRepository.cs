@@ -4,17 +4,23 @@ namespace FinancialApp.DAL.Repositories;
 
 public interface ICategoryRepository
 {
-    /// <summary>Categories of one user, sorted by name (case-insensitive). A null kind means all kinds.</summary>
+    /// <summary>
+    /// Main categories of one user with their subcategories, both sorted by name (case-insensitive).
+    /// A null kind means all kinds.
+    /// </summary>
     Task<IReadOnlyList<Category>> GetByUserAsync(int userId, string? kind, CancellationToken ct = default);
-
-    /// <summary>The category, or null if it does not exist or belongs to another user.</summary>
+    
     Task<Category?> GetForUserAsync(int categoryId, int userId, CancellationToken ct = default);
+    Task<Subcategory?> GetSubcategoryForUserAsync(int subcategoryId, int userId, CancellationToken ct = default);
 
+    /// <summary>True if the user has a main category of this kind with this name. Case-insensitive.</summary>
     Task<bool> NameExistsAsync(int userId, string kind, string name, CancellationToken ct = default);
+    Task<bool> SubcategoryNameExistsAsync(int parentId, string name, CancellationToken ct = default);
 
     /// <summary>
-    /// Saves the category and its audit log entry in one transaction: either both are saved or neither.
+    /// Saves the category and its audit log entry in one transaction.
     /// Throws <see cref="CategoryNameTakenException"/> if the user already has a category of this kind with this name.
     /// </summary>
     Task CreateWithAuditAsync(Category category, CancellationToken ct = default);
+    Task CreateSubcategoryWithAuditAsync(Subcategory subcategory, int userId, CancellationToken ct = default);
 }

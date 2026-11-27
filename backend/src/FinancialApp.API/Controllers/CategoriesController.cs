@@ -19,9 +19,9 @@ public class CategoriesController(ICategoryService service) : ControllerBase
     /// Any other kind is a 400 naming the kind field.
     /// </summary>
     [HttpGet]
-    [ProducesResponseType<IReadOnlyList<CategoryDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<CategoryTreeDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<IReadOnlyList<CategoryDto>>> Get([FromQuery] string? kind, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<CategoryTreeDto>>> Get([FromQuery] string? kind, CancellationToken ct)
     {
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
@@ -53,6 +53,24 @@ public class CategoriesController(ICategoryService service) : ControllerBase
             return ValidationProblem(ToModelState(result.Errors));
 
         return StatusCode(StatusCodes.Status201Created, result.Category);
+    }
+    
+    [HttpPost("{parentId}/subcategories")]
+    [ProducesResponseType<SubcategoryDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<SubcategoryDto>> CreateSubcategory(
+        int parentId,
+        [FromBody, ValidateNever] CreateSubcategoryRequest request,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var result = await service.CreateSubcategoryAsync(userId.Value, parentId, request, ct);
+        if (!result.Succeeded)
+            return ValidationProblem(ToModelState(result.Errors));
+
+        return StatusCode(StatusCodes.Status201Created, result.Subcategory);
     }
 
     private static ModelStateDictionary ToModelState(IReadOnlyDictionary<string, string[]> errors)

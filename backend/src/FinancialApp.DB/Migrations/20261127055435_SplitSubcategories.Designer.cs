@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace FinancialApp.DB.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261127003627_AddCategoryParent")]
-    partial class AddCategoryParent
+    [Migration("20261127055435_SplitSubcategories")]
+    partial class SplitSubcategories
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -37,6 +37,10 @@ namespace FinancialApp.DB.Migrations
             modelBuilder.HasSequence<int>("operations_id_seq")
                 .StartsAt(13000001L)
                 .HasMax(13999999L);
+
+            modelBuilder.HasSequence<int>("subcategories_id_seq")
+                .StartsAt(15000001L)
+                .HasMax(15999999L);
 
             modelBuilder.HasSequence<int>("users_id_seq")
                 .StartsAt(10000001L)
@@ -154,10 +158,6 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("icon");
 
-                    b.Property<bool?>("IsMandatory")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_mandatory");
-
                     b.Property<string>("Kind")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -171,23 +171,15 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("name");
 
-                    b.Property<int?>("ParentId")
-                        .HasColumnType("integer")
-                        .HasColumnName("parent_id");
-
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ParentId");
-
-                    b.HasIndex("UserId", "Kind", "ParentId", "Name")
+                    b.HasIndex("UserId", "Kind", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ux_categories_user_kind_parent_name");
-
-                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "Kind", "ParentId", "Name"), false);
+                        .HasDatabaseName("ux_categories_user_kind_name");
 
                     b.ToTable("categories", null, t =>
                         {
@@ -195,11 +187,7 @@ namespace FinancialApp.DB.Migrations
 
                             t.HasCheckConstraint("ck_categories_kind", "kind IN ('income', 'expense')");
 
-                            t.HasCheckConstraint("ck_categories_mandatory", "(kind = 'expense' AND is_mandatory IS NOT NULL) OR (kind = 'income' AND is_mandatory IS NULL)");
-
                             t.HasCheckConstraint("ck_categories_name_length", "char_length(name) BETWEEN 1 AND 30");
-
-                            t.HasCheckConstraint("ck_categories_not_own_parent", "parent_id IS NULL OR parent_id <> id");
                         });
                 });
 
@@ -288,6 +276,10 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnName("occurred_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<int?>("SubcategoryId")
+                        .HasColumnType("integer")
+                        .HasColumnName("subcategory_id");
+
                     b.Property<decimal?>("TaxAmount")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("tax_amount");
@@ -307,6 +299,11 @@ namespace FinancialApp.DB.Migrations
                     b.HasIndex("CategoryId")
                         .HasDatabaseName("ix_operations_category");
 
+                    b.HasIndex("SubcategoryId")
+                        .HasDatabaseName("ix_operations_subcategory");
+
+                    b.HasIndex("SubcategoryId", "CategoryId");
+
                     b.HasIndex("WalletId", "OccurredAt")
                         .HasDatabaseName("ix_operations_wallet_date");
 
@@ -318,9 +315,51 @@ namespace FinancialApp.DB.Migrations
 
                             t.HasCheckConstraint("ck_operations_id_range", "id BETWEEN 13000001 AND 13999999");
 
+                            t.HasCheckConstraint("ck_operations_subcategory_has_category", "subcategory_id IS NULL OR category_id IS NOT NULL");
+
                             t.HasCheckConstraint("ck_operations_tax_amount", "tax_amount IS NULL OR (tax_amount >= 0 AND tax_amount <= amount)");
 
                             t.HasCheckConstraint("ck_operations_type", "type IN ('income', 'expense')");
+                        });
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.Subcategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('subcategories_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "subcategories_id_seq");
+
+                    b.Property<bool>("IsMandatory")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_mandatory");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<int>("ParentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("parent_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "ParentId")
+                        .HasName("ak_subcategories_id_parent");
+
+                    b.HasIndex("ParentId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subcategories_parent_name");
+
+                    b.ToTable("subcategories", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_subcategories_id_range", "id BETWEEN 15000001 AND 15999999");
+
+                            t.HasCheckConstraint("ck_subcategories_name_length", "char_length(name) BETWEEN 1 AND 30");
                         });
                 });
 
@@ -463,18 +502,11 @@ namespace FinancialApp.DB.Migrations
 
             modelBuilder.Entity("FinancialApp.DB.Entities.Category", b =>
                 {
-                    b.HasOne("FinancialApp.DB.Entities.Category", "Parent")
-                        .WithMany()
-                        .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("FinancialApp.DB.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("Parent");
 
                     b.Navigation("User");
                 });
@@ -492,9 +524,28 @@ namespace FinancialApp.DB.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("FinancialApp.DB.Entities.Subcategory", "Subcategory")
+                        .WithMany()
+                        .HasForeignKey("SubcategoryId", "CategoryId")
+                        .HasPrincipalKey("Id", "ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Category");
 
+                    b.Navigation("Subcategory");
+
                     b.Navigation("Wallet");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.Subcategory", b =>
+                {
+                    b.HasOne("FinancialApp.DB.Entities.Category", "Parent")
+                        .WithMany("Subcategories")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("FinancialApp.DB.Entities.Wallet", b =>
@@ -514,6 +565,11 @@ namespace FinancialApp.DB.Migrations
                     b.Navigation("Currency");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.Category", b =>
+                {
+                    b.Navigation("Subcategories");
                 });
 #pragma warning restore 612, 618
         }

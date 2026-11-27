@@ -16,4 +16,7 @@ public static class IdRanges
     
     public const int AuthTokensStart = 14000001;
     public const int AuthTokensEnd = 14999999;
+    
+    public const int SubcategoriesStart = 15000001;
+    public const int SubcategoriesEnd = 15999999;
 }

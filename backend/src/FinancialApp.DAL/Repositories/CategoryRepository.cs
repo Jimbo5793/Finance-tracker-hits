@@ -10,16 +10,26 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
 {
     public async Task<IReadOnlyList<Category>> GetByUserAsync(int userId, string? kind, CancellationToken ct = default) =>
         await db.Categories.AsNoTracking()
+            .Include(c => c.Subcategories.OrderBy(s => s.Name)) // citext, so "apple" comes before "Banana"
             .Where(c => c.UserId == userId && (kind == null || c.Kind == kind))
-            .OrderBy(c => c.Name) // citext, so "apple" comes before "Banana"
-            .ThenBy(c => c.Kind)  // the same name can exist once per kind
+            .OrderBy(c => c.Name)
+            .ThenBy(c => c.Kind) // the same name can exist once per kind
             .ToListAsync(ct);
 
     public Task<Category?> GetForUserAsync(int categoryId, int userId, CancellationToken ct = default) =>
         db.Categories.AsNoTracking().FirstOrDefaultAsync(c => c.Id == categoryId && c.UserId == userId, ct);
 
+    public Task<Subcategory?> GetSubcategoryForUserAsync(int subcategoryId, int userId, CancellationToken ct = default) =>
+        db.Subcategories.AsNoTracking()
+            .Include(s => s.Parent)
+            .FirstOrDefaultAsync(s => s.Id == subcategoryId && s.Parent!.UserId == userId, ct);
+
+    // name is citext, so these comparisons are case-insensitive in the database
     public Task<bool> NameExistsAsync(int userId, string kind, string name, CancellationToken ct = default) =>
-        db.Categories.AnyAsync(c => c.UserId == userId && c.Kind == kind && c.ParentId == null && c.Name == name, ct);
+        db.Categories.AnyAsync(c => c.UserId == userId && c.Kind == kind && c.Name == name, ct);
+
+    public Task<bool> SubcategoryNameExistsAsync(int parentId, string name, CancellationToken ct = default) =>
+        db.Subcategories.AnyAsync(s => s.ParentId == parentId && s.Name == name, ct);
 
     public async Task CreateWithAuditAsync(Category category, CancellationToken ct = default)
     {
@@ -33,7 +43,7 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
         catch (DbUpdateException e) when (e.InnerException is PostgresException
                                           {
                                               SqlState: PostgresErrorCodes.UniqueViolation,
-                                              ConstraintName: "ux_categories_user_kind_parent_name"
+                                              ConstraintName: "ux_categories_user_kind_name"
                                           })
         {
             throw new CategoryNameTakenException(category.Name, category.Kind, e);
@@ -50,7 +60,42 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
                 category.Name,
                 category.Icon,
                 category.Kind,
-                Mandatory = category.IsMandatory,
+            }, JsonSerializerOptions.Web),
+        });
+        await db.SaveChangesAsync(ct);
+
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task CreateSubcategoryWithAuditAsync(Subcategory subcategory, int userId, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        db.Subcategories.Add(subcategory);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+                                          {
+                                              SqlState: PostgresErrorCodes.UniqueViolation,
+                                              ConstraintName: "ux_subcategories_parent_name"
+                                          })
+        {
+            throw new SubcategoryNameTakenException(subcategory.Name, e);
+        }
+
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = userId,
+            Action = AuditActions.SubcategoryCreated,
+            EntityType = "subcategory",
+            EntityId = subcategory.Id,
+            Data = JsonSerializer.Serialize(new
+            {
+                subcategory.Name,
+                subcategory.ParentId,
+                Mandatory = subcategory.IsMandatory,
             }, JsonSerializerOptions.Web),
         });
         await db.SaveChangesAsync(ct);
