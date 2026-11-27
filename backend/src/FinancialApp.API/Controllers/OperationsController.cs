@@ -84,4 +84,37 @@ public class OperationsController(IOperationService service) : ControllerBase
                 return NotFound(new { title = "Wallet not found." });
         }
     }
+    
+    [HttpPost("transfers")]
+    [ProducesResponseType<OperationDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<OperationDto>> CreateTransfer(
+        // All validation happens in OperationService, so every error names its field the same way.
+        [FromBody, ValidateNever] CreateTransferRequest request,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var result = await service.CreateTransferAsync(userId.Value, request, ct);
+
+        switch (result.Outcome)
+        {
+            case CreateOperationOutcome.Created:
+                return StatusCode(StatusCodes.Status201Created, result.Operation);
+
+            case CreateOperationOutcome.Invalid:
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var (field, messages) in result.Errors!)
+                foreach (var message in messages)
+                    modelState.AddModelError(field, message);
+                return ValidationProblem(modelState);
+            }
+
+            default:
+                return NotFound(new { title = "Wallet not found." });
+        }
+    }
 }

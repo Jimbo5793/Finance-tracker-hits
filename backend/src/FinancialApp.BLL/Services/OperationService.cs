@@ -9,13 +9,13 @@ namespace FinancialApp.BLL.Services;
 public class OperationService(
     IOperationRepository operations,
     IWalletRepository wallets,
-    ICategoryRepository categories) : IOperationService
+    ICategoryRepository categories,
+    ICurrencyConverter converter) : IOperationService
 {
     public const string DateFormat = "yyyy-MM-dd";
     public const int DefaultLimit = 100;
     public const int MaxLimit = 500;
 
-    /// <summary>Largest value that fits the numeric(18,2) column.</summary>
     private const decimal MaxAmount = 9_999_999_999_999_999.99m;
 
     public async Task<CreateOperationResult> CreateAsync(int userId, CreateOperationRequest request, CancellationToken ct = default)
@@ -29,7 +29,7 @@ public class OperationService(
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var walletId = ValidateWalletId(request.WalletId, Fail);
+        var walletId = ValidateWalletId(request.WalletId, "walletId", "Wallet", Fail);
         var type = ValidateType(request.Type, Fail);
         var title = ValidateTitle(request.Title, Fail);
         var amount = ValidateAmount(request.Amount, Fail);
@@ -38,9 +38,7 @@ public class OperationService(
         var subcategoryId = ValidateOptionalId(request.SubcategoryId, "subcategoryId", "Subcategory id", Fail);
         var comment = ValidateComment(request.Comment, Fail);
         var taxAmount = ValidateTaxAmount(request.TaxAmount, errors.ContainsKey("amount") ? null : amount, Fail);
-
-        // The category and subcategory must be the user's own, belong together, and match the operation type.
-        // The subcategory's flag is the default for the operation's own flag.
+        
         var subcategoryMandatory = false;
         if (!errors.ContainsKey("categoryId") && !errors.ContainsKey("subcategoryId"))
             (categoryId, subcategoryId, subcategoryMandatory) =
@@ -49,9 +47,8 @@ public class OperationService(
         var mandatory = ValidateMandatory(request.Mandatory, type, subcategoryMandatory, Fail);
 
         if (errors.Count > 0)
-            return CreateOperationResult.Invalid(errors.ToDictionary(e => e.Key, e => e.Value.ToArray()));
+            return CreateOperationResult.Invalid(ToArrays(errors));
 
-        // Another user's wallet answers the same as a missing one, so wallet ids of other users can't be probed.
         if (!await wallets.ExistsForUserAsync(walletId!.Value, userId, ct))
             return CreateOperationResult.WalletNotFound();
 
@@ -67,6 +64,94 @@ public class OperationService(
             IsMandatory = mandatory,
             Comment = comment,
             TaxAmount = taxAmount,
+        };
+
+        await operations.CreateWithAuditAsync(operation, userId, ct);
+
+        return CreateOperationResult.Created(ToDto(operation));
+    }
+
+    public async Task<CreateOperationResult> CreateTransferAsync(
+        int userId, CreateTransferRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, List<string>>();
+        void Fail(string field, string message)
+        {
+            if (!errors.TryGetValue(field, out var list)) errors[field] = list = [];
+            list.Add(message);
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var walletId = ValidateWalletId(request.WalletId, "walletId", "Source wallet", Fail);
+        var toWalletId = ValidateWalletId(request.ToWalletId, "toWalletId", "Destination wallet", Fail);
+        if (walletId is not null && walletId == toWalletId)
+            Fail("toWalletId", "A transfer needs two different wallets.");
+        var title = ValidateTitle(request.Title, Fail);
+        var amount = ValidateAmount(request.Amount, Fail);
+        var date = ValidateDate(request.Date, today, Fail);
+        var comment = ValidateComment(request.Comment, Fail);
+
+        if (errors.Count > 0)
+            return CreateOperationResult.Invalid(ToArrays(errors));
+
+        var currencies = await operations.GetWalletCurrenciesAsync(userId, [walletId!.Value, toWalletId!.Value], ct);
+        if (currencies.Count != 2)
+            return CreateOperationResult.WalletNotFound();
+
+        var fromCurrency = currencies[walletId.Value];
+        var toCurrency = currencies[toWalletId.Value];
+
+        decimal? toAmount = null;
+        decimal? exchangeRate = null;
+        DateOnly? rateDate = null;
+        
+        if (fromCurrency != toCurrency)
+        {
+            var converted = await converter.ConvertAsync(amount, fromCurrency, toCurrency, date, ct);
+            if (!converted.Succeeded)
+            {
+                if (converted.NoCommonDate)
+                    Fail("toWalletId", $"{fromCurrency} and {toCurrency} have no exchange rate on the same day.");
+                else
+                    foreach (var code in converted.MissingCurrencies)
+                    {
+                        var message = $"There is no exchange rate for {code}.";
+                        if (code == fromCurrency) Fail("walletId", message);
+                        if (code == toCurrency) Fail("toWalletId", message);
+                    }
+                return CreateOperationResult.Invalid(ToArrays(errors));
+            }
+
+            var conversion = converted.Conversion!;
+            if (conversion.Amount <= 0)
+            {
+                Fail("amount", $"This amount is too small to convert to {toCurrency}.");
+                return CreateOperationResult.Invalid(ToArrays(errors));
+            }
+            if (conversion.Amount > MaxAmount)
+            {
+                Fail("amount", $"This amount is too large to convert to {toCurrency}.");
+                return CreateOperationResult.Invalid(ToArrays(errors));
+            }
+
+            toAmount = conversion.Amount;
+            exchangeRate = conversion.Rate;
+            rateDate = conversion.RateDate;
+        }
+
+        var operation = new Operation
+        {
+            WalletId = walletId.Value,
+            ToWalletId = toWalletId.Value,
+            Type = OperationTypes.Transfer,
+            Title = title!,
+            Amount = amount,
+            OccurredAt = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            Comment = comment,
+            ToAmount = toAmount,
+            ConversionRate = exchangeRate,
+            RateDate = rateDate,
         };
 
         await operations.CreateWithAuditAsync(operation, userId, ct);
@@ -112,7 +197,6 @@ public class OperationService(
         if (errors.Count > 0)
             return GetOperationsResult.Invalid(errors);
 
-        // Another user's wallet answers the same as a missing one.
         if (walletIdValue is not null && !await wallets.ExistsForUserAsync(walletIdValue.Value, userId, ct))
             return GetOperationsResult.WalletNotFound();
 
@@ -120,31 +204,36 @@ public class OperationService(
         return GetOperationsResult.Found(list.Select(ToDto).ToList());
     }
 
-    private static int? ValidateWalletId(JsonElement? value, Action<string, string> fail)
+    private static bool HasValue(JsonElement? value) =>
+        value is not null && value.Value.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
+
+    private static Dictionary<string, string[]> ToArrays(Dictionary<string, List<string>> errors) =>
+        errors.ToDictionary(e => e.Key, e => e.Value.ToArray());
+
+    private static int? ValidateWalletId(JsonElement? value, string field, string label, Action<string, string> fail)
     {
-        if (value is null || value.Value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        if (!HasValue(value))
         {
-            fail("walletId", "Wallet is required.");
+            fail(field, $"{label} is required.");
             return null;
         }
 
-        if (value.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetInt32(out var id))
+        if (value!.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetInt32(out var id))
         {
-            fail("walletId", "Wallet id must be a whole number.");
+            fail(field, $"{label} id must be a whole number.");
             return null;
         }
 
         return id;
     }
 
-    /// <summary>"income" or "expense", any capitalisation. A missing type means "expense".</summary>
     private static string? ValidateType(JsonElement? json, Action<string, string> fail)
     {
-        if (json is null || json.Value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        if (!HasValue(json))
             return OperationTypes.Expense;
 
-        var allowed = string.Join(", ", OperationTypes.All);
-        if (json.Value.ValueKind != JsonValueKind.String)
+        var allowed = string.Join(", ", OperationTypes.Creatable);
+        if (json!.Value.ValueKind != JsonValueKind.String)
         {
             fail("type", $"Type must be text. Allowed types: {allowed}.");
             return null;
@@ -154,14 +243,18 @@ public class OperationService(
         if (string.IsNullOrWhiteSpace(value))
             return OperationTypes.Expense;
 
-        // Accept any capitalisation, store the canonical spelling
-        var type = OperationTypes.All.FirstOrDefault(t => string.Equals(t, value.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (string.Equals(value.Trim(), OperationTypes.Transfer, StringComparison.OrdinalIgnoreCase))
+        {
+            fail("type", "Transfers are created with POST /operations/transfers.");
+            return null;
+        }
+
+        var type = OperationTypes.Creatable.FirstOrDefault(t => string.Equals(t, value.Trim(), StringComparison.OrdinalIgnoreCase));
         if (type is null)
             fail("type", $"\"{value}\" is not an allowed type. Allowed types: {allowed}.");
         return type;
     }
 
-    /// <summary>Required. Trimmed, at most 100 characters.</summary>
     private static string? ValidateTitle(string? value, Action<string, string> fail)
     {
         if (string.IsNullOrEmpty(value))
@@ -188,13 +281,13 @@ public class OperationService(
 
     private static decimal ValidateAmount(JsonElement? value, Action<string, string> fail)
     {
-        if (value is null || value.Value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        if (!HasValue(value))
         {
             fail("amount", "Amount is required.");
             return 0;
         }
 
-        if (value.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetDecimal(out var amount))
+        if (value!.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetDecimal(out var amount))
         {
             fail("amount", "Amount must be a number.");
             return 0;
@@ -210,7 +303,6 @@ public class OperationService(
         return amount;
     }
 
-    /// <summary>Missing means today. Otherwise it must be a day of the current month (UTC).</summary>
     private static DateOnly ValidateDate(string? value, DateOnly today, Action<string, string> fail)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -231,13 +323,12 @@ public class OperationService(
         return date;
     }
 
-    /// <summary>Optional whole number. Missing or null means no value.</summary>
     private static int? ValidateOptionalId(JsonElement? value, string field, string label, Action<string, string> fail)
     {
-        if (value is null || value.Value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        if (!HasValue(value))
             return null;
 
-        if (value.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetInt32(out var id))
+        if (value!.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetInt32(out var id))
         {
             fail(field, $"{label} must be a whole number.");
             return null;
@@ -245,18 +336,12 @@ public class OperationService(
 
         return id;
     }
-
-    /// <summary>
-    /// A subcategory brings its category with it. A category alone is allowed too.
-    /// Either way the kind must match the operation type. Returns the ids to save,
-    /// and the flag of the subcategory (false without one), which is the default for the operation's own flag.
-    /// </summary>
+    
     private async Task<(int? CategoryId, int? SubcategoryId, bool SubcategoryMandatory)> ResolveCategoryAsync(
         int? categoryId, int? subcategoryId, string? type, int userId, Action<string, string> fail, CancellationToken ct)
     {
         if (subcategoryId is not null)
         {
-            // Another user's subcategory answers the same as a missing one.
             var sub = await categories.GetSubcategoryForUserAsync(subcategoryId.Value, userId, ct);
             if (sub is null)
             {
@@ -288,12 +373,7 @@ public class OperationService(
 
         return (categoryId, null, false);
     }
-
-    /// <summary>
-    /// Expenses: true or false. When it is missing, the subcategory's flag is used (false without a subcategory).
-    /// Income has no flag: missing, null or false is fine (stored as none), true is an error.
-    /// Returns null when there is no flag.
-    /// </summary>
+    
     private static bool? ValidateMandatory(
         JsonElement? value, string? type, bool subcategoryDefault, Action<string, string> fail)
     {
@@ -311,18 +391,19 @@ public class OperationService(
                 return null;
         }
 
-        if (type == OperationTypes.Income)
+        if (type is null)
+            return null;
+
+        if (type != OperationTypes.Expense)
         {
             if (flag == true)
                 fail("mandatory", "Only expenses can be mandatory.");
             return null;
         }
 
-        // type is null when the type itself is wrong, and that error is enough
-        return type is null ? null : flag ?? subcategoryDefault;
+        return flag ?? subcategoryDefault;
     }
 
-    /// <summary>Optional. Missing, empty or only spaces means no comment.</summary>
     private static string? ValidateComment(string? value, Action<string, string> fail)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -333,17 +414,13 @@ public class OperationService(
             fail("comment", $"Comment can be at most {Operation.MaxCommentLength} characters.");
         return comment;
     }
-
-    /// <summary>
-    /// Optional. Between 0 and the amount, with at most 2 decimals.
-    /// <paramref name="amount"/> is null when the amount itself is wrong; then only the tax amount's own rules are checked.
-    /// </summary>
+    
     private static decimal? ValidateTaxAmount(JsonElement? value, decimal? amount, Action<string, string> fail)
     {
-        if (value is null || value.Value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        if (!HasValue(value))
             return null;
 
-        if (value.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetDecimal(out var tax))
+        if (value!.Value.ValueKind != JsonValueKind.Number || !value.Value.TryGetDecimal(out var tax))
         {
             fail("taxAmount", "Tax amount must be a number.");
             return null;
@@ -364,5 +441,6 @@ public class OperationService(
 
     private static OperationDto ToDto(Operation o) => new(
         o.Id, o.WalletId, o.Type, o.Title, o.Amount, DateOnly.FromDateTime(o.OccurredAt),
-        o.CategoryId, o.SubcategoryId, o.IsMandatory, o.Comment, o.TaxAmount);
+        o.CategoryId, o.SubcategoryId, o.IsMandatory, o.Comment, o.TaxAmount,
+        o.ToWalletId, o.ToAmount, o.ConversionRate, o.RateDate);
 }

@@ -55,9 +55,13 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
             Data = JsonSerializer.Serialize(new
             {
                 operation.WalletId,
+                operation.ToWalletId,
                 operation.Type,
                 operation.Title,
                 operation.Amount,
+                operation.ToAmount,
+                ExchangeRate = operation.ConversionRate,
+                operation.RateDate,
                 Date = DateOnly.FromDateTime(operation.OccurredAt),
                 operation.CategoryId,
                 operation.SubcategoryId,
@@ -70,7 +74,7 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
 
         await tx.CommitAsync(ct);
     }
-    
+
     public async Task<IReadOnlyList<Operation>> GetForUserAsync(
         int userId, int? walletId, string? type, int limit, int offset, CancellationToken ct = default)
     {
@@ -85,5 +89,14 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
             .Skip(offset)
             .Take(limit)
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<int, string>> GetWalletCurrenciesAsync(
+        int userId, IReadOnlyCollection<int> walletIds, CancellationToken ct = default)
+    {
+        var ids = walletIds.ToArray();
+        return await db.Wallets.AsNoTracking()
+            .Where(w => w.UserId == userId && ids.Contains(w.Id))
+            .ToDictionaryAsync(w => w.Id, w => w.CurrencyCode, ct);
     }
 }

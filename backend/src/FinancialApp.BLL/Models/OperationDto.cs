@@ -11,4 +11,8 @@ public record OperationDto(
     int? SubcategoryId,
     bool? Mandatory,
     string? Comment,
-    decimal? TaxAmount);
+    decimal? TaxAmount,
+    int? ToWalletId,
+    decimal? ToAmount,
+    decimal? ExchangeRate,
+    DateOnly? RateDate);
