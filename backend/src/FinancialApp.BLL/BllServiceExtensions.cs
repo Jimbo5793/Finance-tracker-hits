@@ -18,6 +18,8 @@ public static class BllServiceExtensions
         services.AddScoped<IWalletBalanceCalculator, WalletBalanceCalculator>();
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ICurrencyConverter, CurrencyConverter>();
+        services.AddScoped<IExchangeRateService, ExchangeRateService>();
         return services;
     }
 }

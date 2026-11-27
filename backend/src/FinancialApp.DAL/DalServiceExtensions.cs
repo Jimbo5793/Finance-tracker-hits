@@ -13,6 +13,7 @@ public static class DalServiceExtensions
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IAuthTokenRepository, AuthTokenRepository>();
+        services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
         return services;
     }
 }
