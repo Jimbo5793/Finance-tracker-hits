@@ -14,7 +14,7 @@ public class ConfigureJwtBearer(IOptions<JwtOptions> jwt) : IConfigureNamedOptio
         if (name != JwtBearerDefaults.AuthenticationScheme) return;
 
         var j = jwt.Value;
-        o.MapInboundClaims = false; // claims keep their raw names: "sub", "jti"
+        o.MapInboundClaims = false;
         o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -23,10 +23,9 @@ public class ConfigureJwtBearer(IOptions<JwtOptions> jwt) : IConfigureNamedOptio
             ValidAudience = j.Audience,
             ValidateLifetime = true,
             RequireExpirationTime = true,
-            ClockSkew = TimeSpan.Zero, // an expired token is rejected right away
+            ClockSkew = TimeSpan.Zero,
             ValidateIssuerSigningKey = true,
             ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
-            // Without a proper key every token fails, so the app still starts.
             IssuerSigningKey = j.Key.Length >= 32
                 ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(j.Key))
                 : null,
@@ -34,7 +33,6 @@ public class ConfigureJwtBearer(IOptions<JwtOptions> jwt) : IConfigureNamedOptio
 
         o.Events = new JwtBearerEvents
         {
-            // A valid signature is not enough: the token must still be in the database.
             OnTokenValidated = async ctx =>
             {
                 var jti = (ctx.SecurityToken as JsonWebToken)?.Id;

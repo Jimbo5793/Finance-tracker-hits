@@ -18,9 +18,8 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
     public Task<Category?> GetForUserAsync(int categoryId, int userId, CancellationToken ct = default) =>
         db.Categories.AsNoTracking().FirstOrDefaultAsync(c => c.Id == categoryId && c.UserId == userId, ct);
 
-    // name is citext, so this comparison is case-insensitive in the database
     public Task<bool> NameExistsAsync(int userId, string kind, string name, CancellationToken ct = default) =>
-        db.Categories.AnyAsync(c => c.UserId == userId && c.Kind == kind && c.Name == name, ct);
+        db.Categories.AnyAsync(c => c.UserId == userId && c.Kind == kind && c.ParentId == null && c.Name == name, ct);
 
     public async Task CreateWithAuditAsync(Category category, CancellationToken ct = default)
     {
@@ -34,7 +33,7 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
         catch (DbUpdateException e) when (e.InnerException is PostgresException
                                           {
                                               SqlState: PostgresErrorCodes.UniqueViolation,
-                                              ConstraintName: "ux_categories_user_kind_name"
+                                              ConstraintName: "ux_categories_user_kind_parent_name"
                                           })
         {
             throw new CategoryNameTakenException(category.Name, category.Kind, e);

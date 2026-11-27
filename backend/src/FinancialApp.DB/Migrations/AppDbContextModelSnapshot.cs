@@ -168,15 +168,23 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("name");
 
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("parent_id");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "Kind", "Name")
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("UserId", "Kind", "ParentId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ux_categories_user_kind_name");
+                        .HasDatabaseName("ux_categories_user_kind_parent_name");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "Kind", "ParentId", "Name"), false);
 
                     b.ToTable("categories", null, t =>
                         {
@@ -187,6 +195,8 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_categories_mandatory", "(kind = 'expense' AND is_mandatory IS NOT NULL) OR (kind = 'income' AND is_mandatory IS NULL)");
 
                             t.HasCheckConstraint("ck_categories_name_length", "char_length(name) BETWEEN 1 AND 30");
+
+                            t.HasCheckConstraint("ck_categories_not_own_parent", "parent_id IS NULL OR parent_id <> id");
                         });
                 });
 
@@ -450,11 +460,18 @@ namespace FinancialApp.DB.Migrations
 
             modelBuilder.Entity("FinancialApp.DB.Entities.Category", b =>
                 {
+                    b.HasOne("FinancialApp.DB.Entities.Category", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FinancialApp.DB.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Parent");
 
                     b.Navigation("User");
                 });

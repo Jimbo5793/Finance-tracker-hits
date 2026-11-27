@@ -10,7 +10,6 @@ public interface ICategoryRepository
     /// <summary>The category, or null if it does not exist or belongs to another user.</summary>
     Task<Category?> GetForUserAsync(int categoryId, int userId, CancellationToken ct = default);
 
-    /// <summary>True if the user has a category of this kind with this name. Case-insensitive, like the database column.</summary>
     Task<bool> NameExistsAsync(int userId, string kind, string name, CancellationToken ct = default);
 
     /// <summary>

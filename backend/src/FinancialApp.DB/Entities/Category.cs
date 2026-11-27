@@ -11,4 +11,7 @@ public class Category
     public bool? IsMandatory { get; set; }
 
     public User? User { get; set; }
+    public int? ParentId { get; set; }
+
+    public Category? Parent { get; set; }
 }

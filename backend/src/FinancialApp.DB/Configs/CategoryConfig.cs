@@ -17,6 +17,7 @@ public class CategoryConfig : IEntityTypeConfiguration<Category>
             t.HasCheckConstraint("ck_categories_kind", $"kind IN ({kinds})");
             t.HasCheckConstraint("ck_categories_mandatory",
                 $"(kind = '{CategoryKinds.Expense}' AND is_mandatory IS NOT NULL) OR (kind = '{CategoryKinds.Income}' AND is_mandatory IS NULL)");
+            t.HasCheckConstraint("ck_categories_not_own_parent", "parent_id IS NULL OR parent_id <> id");
         });
 
         b.HasKey(c => c.Id);
@@ -27,7 +28,12 @@ public class CategoryConfig : IEntityTypeConfiguration<Category>
         b.Property(c => c.Kind).HasColumnName("kind").HasMaxLength(10).IsRequired()
             .HasDefaultValue(CategoryKinds.Expense);
         b.Property(c => c.IsMandatory).HasColumnName("is_mandatory");
-
+        b.Property(c => c.ParentId).HasColumnName("parent_id");
+        b.HasOne(c => c.Parent).WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(c => new { c.UserId, c.Kind, c.Name }).IsUnique().HasDatabaseName("ux_categories_user_kind_name");    }
+        b.HasIndex(c => new { c.UserId, c.Kind, c.ParentId, c.Name })
+            .IsUnique()
+            .AreNullsDistinct(false)
+            .HasDatabaseName("ux_categories_user_kind_parent_name");
+    }    
 }
