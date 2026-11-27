@@ -12,7 +12,7 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
     {
         var ids = walletIds.ToArray();
 
-        var rows = await db.Operations.AsNoTracking()
+        var own = await db.Operations.AsNoTracking()
             .Where(o => ids.Contains(o.WalletId))
             .GroupBy(o => o.WalletId)
             .Select(g => new
@@ -22,7 +22,21 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
             })
             .ToListAsync(ct);
 
-        return rows.ToDictionary(r => r.WalletId, r => r.Net);
+        var incoming = await db.Operations.AsNoTracking()
+            .Where(o => o.ToWalletId != null && ids.Contains(o.ToWalletId.Value))
+            .GroupBy(o => o.ToWalletId!.Value)
+            .Select(g => new
+            {
+                WalletId = g.Key,
+                Received = g.Sum(o => o.ToAmount ?? o.Amount)
+            })
+            .ToListAsync(ct);
+
+        var net = own.ToDictionary(r => r.WalletId, r => r.Net);
+        foreach (var r in incoming)
+            net[r.WalletId] = net.GetValueOrDefault(r.WalletId) + r.Received;
+
+        return net;
     }
 
     public async Task CreateWithAuditAsync(Operation operation, int userId, CancellationToken ct = default)
