@@ -52,20 +52,24 @@ class AppShell extends StatelessWidget {
   });
 
   List<Breadcrumb> _breadcrumbs(BuildContext context) {
-    final detail = RegExp(r'^/wallets/(\d+)').firstMatch(location);
+    final detail = RegExp(r'^/wallets/(\d+)(/categories)?$').firstMatch(location);
     if (detail == null) {
       return const [
         Breadcrumb(AppStrings.breadcrumbDashboard),
         Breadcrumb(AppStrings.navWallets),
       ];
     }
-    final name = controller.walletName(int.parse(detail.group(1)!)) ?? '';
+    final id = int.parse(detail.group(1)!);
+    final name = controller.walletName(id) ?? '';
+    final onCategories = detail.group(2) != null;
     return [
       const Breadcrumb(AppStrings.breadcrumbDashboard),
       Breadcrumb(AppStrings.navWallets, onTap: () => context.go('/wallets')),
-      Breadcrumb(name),
+      Breadcrumb(name, onTap: onCategories ? () => context.go('/wallets/$id') : null),
+      if (onCategories) const Breadcrumb(AppStrings.breadcrumbCategories),
     ];
   }
+
 
   @override
   Widget build(BuildContext context) {

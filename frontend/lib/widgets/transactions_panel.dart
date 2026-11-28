@@ -54,18 +54,27 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
 
   Category? _categoryOf(Operation o) =>
       o.categoryId == null ? null : widget.categories[o.categoryId];
+  Subcategory? _subcategoryOf(Operation o) {
+    final category = _categoryOf(o);
+    final id = o.subcategoryId;
+    if (category == null || id == null) return null;
+    for (final s in category.subcategories) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  /// "Food" or, with a subcategory, "Food - Groceries".
+  String _categoryLabel(Operation o) {
+    final category = _categoryOf(o);
+    if (category == null) return '';
+    final sub = _subcategoryOf(o);
+    return sub == null ? category.name : '${category.name} - ${sub.name}';
+  }
 
   /// The backend only has a comment, so that is the main line.
   /// Without a comment: the category name, then "Income" / "Expense".
-  String _titleOf(Operation o) {
-    final comment = o.comment;
-    if (comment != null && comment.isNotEmpty) return comment;
-    final category = _categoryOf(o);
-    if (category != null) return category.name;
-    return o.isIncome
-        ? AppStrings.operationIncome
-        : AppStrings.operationExpense;
-  }
+  String _titleOf(Operation o) => o.title;
 
   List<Operation> get _visible {
     final q = _query.trim().toLowerCase();
@@ -74,7 +83,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
       if (_filter == _Filter.expense && o.isIncome) return false;
       if (q.isEmpty) return true;
       return _titleOf(o).toLowerCase().contains(q) ||
-          (_categoryOf(o)?.name.toLowerCase().contains(q) ?? false);
+          _categoryLabel(o).toLowerCase().contains(q);
     }).toList();
   }
 
@@ -388,10 +397,29 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
         color: AppColors.textPrimary,
       ),
     );
+        final comment = o.comment;
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        title,
+        if (comment != null && comment.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            comment,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ],
+    );
 
     if (compact) {
       final details = [
-        if (category != null) category.name,
+        if (category != null) _categoryLabel(o),
         _dateFormat.format(o.date),
       ].join(' · ');
       return Padding(
@@ -404,7 +432,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  title,
+                  titleBlock,
                   const SizedBox(height: 2),
                   Text(
                     details,
@@ -433,7 +461,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
               children: [
                 _ArrowBadge(income: o.isIncome),
                 const SizedBox(width: 14),
-                Expanded(child: title),
+                Expanded(child: titleBlock),
               ],
             ),
           ),
@@ -446,7 +474,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
                       '—',
                       style: TextStyle(color: AppColors.textMuted),
                     )
-                  : _CategoryChip(category: category, query: _query),
+                  : _CategoryChip( category: category, label: _categoryLabel(o), query: _query, ),
             ),
           ),
           Expanded(
@@ -492,9 +520,10 @@ class _ArrowBadge extends StatelessWidget {
 }
 
 class _CategoryChip extends StatelessWidget {
-  final Category category;
-  final String query;
-  const _CategoryChip({required this.category, required this.query});
+  final Category category; 
+  final String label; 
+  final String query; 
+  const _CategoryChip({ required this.category, required this.label, required this.query, });
 
   @override
   Widget build(BuildContext context) {
@@ -511,7 +540,7 @@ class _CategoryChip extends StatelessWidget {
           const SizedBox(width: 5),
           Flexible(
             child: HighlightedText(
-              text: category.name,
+              text: label,
               query: query,
               style: const TextStyle(
                 fontSize: 13,

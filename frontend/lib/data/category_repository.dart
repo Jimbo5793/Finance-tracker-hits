@@ -15,6 +15,12 @@ class CreateCategoryException implements Exception {
   const CreateCategoryException([this.fieldErrors = const {}]);
 }
 
+class CreateSubcategoryException implements Exception {
+  /// Field errors from the backend, keys lower-cased ('name', 'parentid', 'mandatory').
+  final Map<String, List<String>> fieldErrors;
+  const CreateSubcategoryException([this.fieldErrors = const {}]);
+}
+
 class CategoryRepository {
   final String baseUrl;
   final Future<String?> Function() tokenProvider;
@@ -27,6 +33,7 @@ class CategoryRepository {
   }) : _client = client ?? http.Client();
 
   /// GET /categories, optionally only "income" or "expense".
+  /// Every category comes with its subcategories.
   Future<List<Category>> getCategories({String? kind}) async {
     try {
       final token = await tokenProvider();
@@ -59,11 +66,11 @@ class CategoryRepository {
   }
 
   /// POST /categories. kind is "expense" or "income".
+  /// (The mandatory flag is not sent here any more: it lives on subcategories.)
   Future<Category> createCategory({
     required String name,
     required String icon,
     String kind = 'expense',
-    bool? mandatory, // only for expense categories; leave null for income
   }) async {
     final http.Response response;
     try {
@@ -76,12 +83,7 @@ class CategoryRepository {
               'Content-Type': 'application/json',
               if (token != null) 'Authorization': 'Bearer $token',
             },
-            body: jsonEncode({
-              'name': name,
-              'icon': icon,
-              'kind': kind,
-              if (mandatory != null) 'mandatory': mandatory,
-            }),
+            body: jsonEncode({'name': name, 'icon': icon, 'kind': kind}),
           )
           .timeout(const Duration(seconds: 10));
     } catch (_) {
@@ -101,5 +103,48 @@ class CategoryRepository {
       throw CreateCategoryException(parseFieldErrors(response.body));
     }
     throw const CreateCategoryException();
+  }
+
+  /// POST /categories/{parentId}/subcategories.
+  /// [mandatory] is only for the subcategories of an expense category: leave it null for income.
+  Future<Subcategory> createSubcategory({
+    required int parentId,
+    required String name,
+    bool? mandatory,
+  }) async {
+    final http.Response response;
+    try {
+      final token = await tokenProvider();
+      response = await _client
+          .post(
+            Uri.parse('$baseUrl/categories/$parentId/subcategories'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              if (token != null) 'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'name': name,
+              if (mandatory != null) 'mandatory': mandatory,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      throw const CreateSubcategoryException();
+    }
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      try {
+        return Subcategory.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      } catch (_) {
+        throw const CreateSubcategoryException();
+      }
+    }
+    if (response.statusCode == 400) {
+      throw CreateSubcategoryException(parseFieldErrors(response.body));
+    }
+    throw const CreateSubcategoryException();
   }
 }

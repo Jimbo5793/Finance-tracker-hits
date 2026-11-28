@@ -65,10 +65,12 @@ class OperationRepository {
   /// or throws [CreateOperationException].
   Future<Operation> createOperation({
     required int walletId,
+    required String title,
     required double amount,
     required String date,
     String type = 'expense',
-    int? categoryId,
+    int? categoryId, 
+    int? subcategoryId,
     String? comment,
   }) async {
     try {
@@ -79,10 +81,12 @@ class OperationRepository {
             body: jsonEncode({
               'walletId': walletId,
               'type': type,
+              'title' : title,
               'amount':
                   amount, // a JSON number, the backend rejects strings here
               'date': date,
-              if (categoryId != null) 'categoryId': categoryId,
+              if (categoryId != null) 'categoryId': categoryId, 
+              if (subcategoryId != null) 'subcategoryId': subcategoryId,
               if (comment != null) 'comment': comment,
             }),
           )

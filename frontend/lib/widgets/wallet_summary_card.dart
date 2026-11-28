@@ -15,7 +15,7 @@ class WalletSummaryCard extends StatelessWidget {
   final double monthExpenses; // a positive number
   final VoidCallback onAddIncome;
   final VoidCallback onAddExpense;
-  final VoidCallback onAddCategory;
+  final VoidCallback onManageCategories;
 
   const WalletSummaryCard({
     super.key,
@@ -24,7 +24,7 @@ class WalletSummaryCard extends StatelessWidget {
     required this.monthExpenses,
     required this.onAddIncome,
     required this.onAddExpense,
-    required this.onAddCategory,
+    required this.onManageCategories,
   });
 
   /// "Cash" -> "Cash wallet", "E-wallet" stays "E-wallet".
@@ -164,9 +164,9 @@ class WalletSummaryCard extends StatelessWidget {
               onPressed: onAddExpense,
             ),
             SecondaryButton(
-              label: AppStrings.addCategory,
+              label: AppStrings.manageCategories,
               icon: Icons.more_horiz,
-              onPressed: onAddCategory,
+              onPressed: onManageCategories,
             ),
           ],
         ),

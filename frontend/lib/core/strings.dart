@@ -97,7 +97,9 @@ class AppStrings {
   static const hintWallet = 'Select wallet';
   static const hintAmount = 'Enter amount';
   static const hintComment = 'Add a note';
-  static const noCategory = 'No category';
+  static const noCategory = 'No category'; 
+  static const fieldSubcategory = 'Subcategory (optional)'; 
+  static const noSubcategory = 'No subcategory';
   static const helperAmount =
       'How much you spent. More than 0, up to 2 decimal places.';
   static const helperDate = 'Only days of the current month can be picked.';
@@ -111,6 +113,10 @@ class AppStrings {
       'Create a wallet first, then you can record an expense in it.';
   static String expenseRecorded(String amount, String wallet) =>
       'Expense of $amount recorded in $wallet.';
+  static const fieldTitle = 'Title';
+  static const hintTitle = 'e.g. Lunch';
+  static const errorTitleRequired = 'Enter a title.';
+  static const errorTitleTooLong = 'Use 100 characters or fewer.';
 
   // Record Income
   static const recordIncome = 'Add Income';
@@ -146,6 +152,37 @@ class AppStrings {
   static const mandatoryLabel = 'Mandatory';
   static const nonMandatoryLabel = 'Non-mandatory';
   static String categoryCreated(String name) => 'Category "$name" added.';
+ 
+  // Manage categories
+  static const yourCategories = 'Your Categories';
+  static const backToWallet = 'Back to wallet';
+  static const breadcrumbCategories = 'Categories';
+  static const categoriesLoading = 'Loading categories...';
+  static const categoriesErrorTitle = 'Could not load your categories.';
+  static const categoriesEmpty = 'No categories yet. Use + to add one.';
+  static const subcategoriesNote =
+      'Subcategories stay grouped under their parent category.';
+  static const addSubcategory = 'Add subcategory';
+  static String subcategoryCount(int n) => n == 0
+      ? 'No subcategories'
+      : (n == 1 ? '1 subcategory' : '$n subcategories');
+  static const categoryCreatedBanner = 'New Category was created successfully.';
+  static String subcategoryAdded(String name, String parent) =>
+      'Subcategory “$name” was added to $parent.';
+
+  // Add subcategory form
+  static const addSubcategoryTitle = 'Add subcategory';
+  static String addSubcategorySubtitle(String parent) =>
+      'Create a new subcategory under $parent.';
+  static const fieldSubcategoryName = 'Subcategory name';
+  static const hintSubcategoryName = 'e.g. Snacks';
+  static const helperSubcategoryName = 'Use a unique name within this category.';
+  static const nameAvailable = 'This name is available.';
+  static const errorSubcategoryNameEmpty = 'Enter a subcategory name.';
+  static String subcategoryNameTaken(String existing, String parent) =>
+      '“$existing” already exists in $parent. Choose a different name.';
+  static const markSubcategoryMandatory = 'Mark subcategory as mandatory';
+  static const addSubcategoryButton = 'Add subcategory';
 
   // Wallet details
   static const currentBalance = 'Current balance';
@@ -157,6 +194,7 @@ class AppStrings {
   static const addIncome = 'Add Income';
   static const addExpense = 'Add Expense';
   static const addCategory = 'Add Category';
+  static const manageCategories = 'Manage Categories';
 
   // Transactions
   static const transactions = 'Transactions';

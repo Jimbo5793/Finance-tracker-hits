@@ -11,6 +11,7 @@ import 'models/wallet.dart';
 import 'screens/login_screen.dart';
 import 'screens/wallet_details_screen.dart';
 import 'screens/wallets_screen.dart';
+import 'screens/categories_screen.dart';
 import 'widgets/app_shell.dart';
 
 GoRouter buildRouter({
@@ -84,6 +85,25 @@ GoRouter buildRouter({
                   initialWallet: extra is Wallet ? extra : null,
                   walletRepository: wallets,
                   operationRepository: operations,
+                  categoryRepository: categories,
+                  shell: shell,
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/wallets/:id/categories',
+            redirect: (context, state) =>
+                int.tryParse(state.pathParameters['id'] ?? '') == null
+                ? '/wallets'
+                : null,
+            pageBuilder: (context, state) {
+              final id = int.parse(state.pathParameters['id']!);
+              return NoTransitionPage(
+                child: CategoriesScreen(
+                  key: ValueKey(id),
+                  walletId: id,
+                  walletRepository: wallets,
                   categoryRepository: categories,
                   shell: shell,
                 ),

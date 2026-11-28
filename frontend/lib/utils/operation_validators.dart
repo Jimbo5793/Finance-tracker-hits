@@ -19,4 +19,10 @@ class OperationValidators {
     }
     return null;
   }
+  static String? title(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return AppStrings.errorTitleRequired; // also whitespace-only
+    if (text.length > 100) return AppStrings.errorTitleTooLong;
+    return null;
+  }
 }

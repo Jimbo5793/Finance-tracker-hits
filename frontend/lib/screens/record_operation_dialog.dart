@@ -80,16 +80,22 @@ class RecordOperationDialog extends StatefulWidget {
 }
 
 class _RecordOperationDialogState extends State<RecordOperationDialog> {
-  /// First entry of the category list. Means "send no category".
+  /// First entry of each list. Means "send nothing".
   static const _noCategory = Category(
     id: -1,
     name: AppStrings.noCategory,
     icon: '',
     kind: 'expense',
   );
+  static const _noSubcategory = Subcategory(
+    id: -1,
+    parentId: -1,
+    name: AppStrings.noSubcategory,
+  );
 
   final _amountController = TextEditingController();
   final _commentController = TextEditingController();
+  final _titleController = TextEditingController();
 
   _Stage _stage = _Stage.loading;
   List<Wallet> _wallets = const [];
@@ -98,6 +104,7 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
 
   Wallet? _wallet;
   Category _category = _noCategory;
+  Subcategory _subcategory = _noSubcategory;
 
   // The backend only accepts days of the current month in UTC, so the picker follows UTC too.
   late final DateTime _firstDay;
@@ -108,7 +115,9 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
   String? _amountError;
   String? _dateError;
   String? _categoryError;
+  String? _subcategoryError;
   String? _commentError;
+  String? _titleError;
 
   bool _saving = false;
   bool _saveFailed = false;
@@ -138,6 +147,7 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
   void dispose() {
     _amountController.dispose();
     _commentController.dispose();
+    _titleController.dispose();
     super.dispose();
   }
 
@@ -202,6 +212,7 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
 
     final walletError = OperationValidators.wallet(_wallet);
     final amountError = OperationValidators.amount(_amountController.text);
+    final titleError = OperationValidators.title(_titleController.text);
 
     setState(() {
       _saveFailed = false;
@@ -209,11 +220,13 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
       _amountError = amountError;
       _dateError = null;
       _categoryError = null;
+      _subcategoryError = null;
       _commentError = null;
+      _titleError = titleError;
     });
 
     // Nothing is sent while the form has errors.
-    if (walletError != null || amountError != null) return;
+    if (walletError != null || amountError != null || titleError != null) return;
 
     setState(() => _saving = true);
 
@@ -223,9 +236,13 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
       final operation = await widget.operations.createOperation(
         walletId: wallet.id,
         type: widget.kind.name,
+        title: _titleController.text.trim(),
         amount: double.parse(_amountController.text.trim()),
         date: DateFormat('yyyy-MM-dd').format(_date),
         categoryId: _category.id == _noCategory.id ? null : _category.id,
+        subcategoryId: _subcategory.id == _noSubcategory.id
+            ? null
+            : _subcategory.id,
         comment: comment.isEmpty ? null : comment,
       );
       if (!mounted) return;
@@ -256,7 +273,9 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
     _amountError = errors['amount']?.firstOrNull;
     _dateError = errors['date']?.firstOrNull;
     _categoryError = errors['categoryid']?.firstOrNull;
+    _subcategoryError = errors['subcategoryid']?.firstOrNull;
     _commentError = errors['comment']?.firstOrNull;
+    _titleError = errors['title']?.firstOrNull;
     // With no wallet field, a wallet error has nowhere to show, so it becomes the banner.
     final walletShown = widget.chooseWallet && _walletError != null;
     _saveFailed =
@@ -264,7 +283,9 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
         _amountError == null &&
         _dateError == null &&
         _categoryError == null &&
-        _commentError == null;
+        _subcategoryError == null &&
+        _commentError == null &&
+        _titleError == null;
   }
 
   void _close() => Navigator.of(context).pop();
@@ -431,7 +452,23 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
           const SizedBox(height: 20),
         ],
 
-        // 2. Amount
+        // 2. Title
+        FormFieldBlock(
+          label: AppStrings.fieldTitle,
+          errorText: _titleError,
+          child: AppTextField(
+            controller: _titleController,
+            hint: AppStrings.hintTitle,
+            hasError: _titleError != null,
+            enabled: !_saving,
+            onChanged: (_) {
+              if (_titleError != null) setState(() => _titleError = null);
+            },
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // 3. Amount
         FormFieldBlock(
           label: AppStrings.fieldAmount,
           errorText: _amountError,
@@ -451,7 +488,7 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
         ),
         const SizedBox(height: 20),
 
-        // 3. Date (today by default)
+        // 4. Date (today by default)
         FormFieldBlock(
           label: AppStrings.fieldDate,
           errorText: _dateError,
@@ -464,7 +501,7 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
         ),
         const SizedBox(height: 20),
 
-        // 4. Category (optional, only of this kind)
+        // 5. Category (optional, only of this kind)
         FormFieldBlock(
           label: AppStrings.fieldCategory,
           errorText: _categoryError,
@@ -488,13 +525,52 @@ class _RecordOperationDialogState extends State<RecordOperationDialog> {
                 ? null
                 : (c) => setState(() {
                     _category = c ?? _noCategory;
+                    _subcategory = _noSubcategory; // belongs to the old category
                     _categoryError = null;
+                    _subcategoryError = null;
                   }),
           ),
         ),
         const SizedBox(height: 20),
 
-        // 5. Comment (optional)
+        // 5b. Subcategory (optional). Only when the chosen category has some.
+        if (_category.subcategories.isNotEmpty) ...[
+          FormFieldBlock(
+            label: AppStrings.fieldSubcategory,
+            errorText: _subcategoryError,
+            child: AppDropdownField<Subcategory>(
+              value: _subcategory,
+              options: [_noSubcategory, ..._category.subcategories],
+              hint: AppStrings.noSubcategory,
+              hasError: _subcategoryError != null,
+              labelOf: (s) => s.name,
+              optionBuilder: (s) => Row(
+                children: [
+                  Flexible(child: Text(s.name, overflow: TextOverflow.ellipsis)),
+                  if (s.mandatory == true) ...[
+                    const SizedBox(width: 10),
+                    const Text(
+                      AppStrings.mandatoryLabel,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              onChanged: _saving
+                  ? null
+                  : (s) => setState(() {
+                      _subcategory = s ?? _noSubcategory;
+                      _subcategoryError = null;
+                    }),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+
+        // 6. Comment (optional)
         FormFieldBlock(
           label: AppStrings.fieldComment,
           errorText: _commentError,

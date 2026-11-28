@@ -40,14 +40,12 @@ class _CreateCategoryDialogState extends State<CreateCategoryDialog> {
   final _name = TextEditingController();
   String? _icon;
   late String _kind = widget.initialKind;
-  bool _mandatory = false;
 
   String? _nameError;
   String? _iconError;
   bool _saving = false;
   bool _saveFailed = false;
 
-  bool get _isExpense => _kind == 'expense';
 
   @override
   void dispose() {
@@ -77,7 +75,6 @@ class _CreateCategoryDialogState extends State<CreateCategoryDialog> {
         name: _name.text.trim(),
         icon: _icon!,
         kind: _kind,
-        mandatory: _isExpense ? _mandatory : null,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -228,38 +225,6 @@ class _CreateCategoryDialogState extends State<CreateCategoryDialog> {
             }),
           ),
         ),
-        // Only expense categories can be mandatory.
-        if (_isExpense) ...[
-          const SizedBox(height: 14),
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: _saving
-                ? null
-                : () => setState(() => _mandatory = !_mandatory),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Checkbox(
-                    value: _mandatory,
-                    activeColor: AppColors.primary,
-                    onChanged: _saving
-                        ? null
-                        : (v) => setState(() => _mandatory = v ?? false),
-                  ),
-                  const Text(
-                    AppStrings.markExpenseMandatory,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ],
     );
   }
