@@ -2,6 +2,7 @@ using FinancialApp.BLL.Services;
 using FinancialApp.DAL;
 using FinancialApp.DB.Entities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Identity;
 
 namespace FinancialApp.BLL;
@@ -22,6 +23,8 @@ public static class BllServiceExtensions
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
         services.AddHttpClient<IRateProvider, ExchangeRateApiProvider>()
             .RedactLoggedHeaders(["Authorization"]);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IRateJob, RateJob>();
         return services;
     }
 }

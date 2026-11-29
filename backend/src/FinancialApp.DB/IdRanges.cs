@@ -22,4 +22,7 @@ public static class IdRanges
     
     public const int ExchangeRatesStart = 16000001;
     public const int ExchangeRatesEnd = 16999999;
+
+    public const int RateJobRunsStart = 17000001;
+    public const int RateJobRunsEnd = 17999999;
 }

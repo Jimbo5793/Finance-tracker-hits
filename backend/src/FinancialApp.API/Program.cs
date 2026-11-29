@@ -1,4 +1,5 @@
 ﻿using FinancialApp.API.Auth;
+using FinancialApp.API.Jobs;
 using FinancialApp.BLL;
 using FinancialApp.BLL.Models;
 using FinancialApp.DB;
@@ -65,6 +66,8 @@ else
 builder.Services.AddAuthorization();
 builder.Services.AddBusiness();
 builder.Services.Configure<RateProviderOptions>(builder.Configuration.GetSection(RateProviderOptions.Section));
+builder.Services.Configure<RateJobOptions>(builder.Configuration.GetSection(RateJobOptions.Section));
+builder.Services.AddHostedService<NightlyRateJobService>();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.Section));
 builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
 builder.Services.AddCors(options =>

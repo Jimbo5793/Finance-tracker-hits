@@ -29,7 +29,7 @@ public class RateProviderTests
     [RealRateApiFact]
     public async Task RealApi_ReturnsARateForEachCurrency()
     {
-        var logs = new ListLogger();
+        var logs = new ListLogger<ExchangeRateApiProvider>();
         var provider = new ExchangeRateApiProvider(
             new HttpClient(), Options.Create(RealRateApiFact.LoadOptions()), logs);
 
@@ -128,7 +128,7 @@ public class RateProviderTests
     public async Task Key_IsSentInTheHeader_NotTheUrl_AndNeverLogged()
     {
         HttpRequestMessage? sent = null;
-        var logs = new ListLogger();
+        var logs = new ListLogger<ExchangeRateApiProvider>();
         var provider = Provider(Answer(Rates(("EUR", "0.9"), ("GBP", "0.8"), ("IDR", "18000"), ("RUB", "82"), ("USD", "1"))),
             logs, onRequest: r => sent = r);
 
@@ -145,7 +145,7 @@ public class RateProviderTests
     [Fact]
     public async Task KeyRefusedByTheApi_ErrorAndLogsDoNotContainTheKey()
     {
-        var logs = new ListLogger();
+        var logs = new ListLogger<ExchangeRateApiProvider>();
         var provider = Provider(
             Respond(HttpStatusCode.Forbidden, """{ "result": "error", "error-type": "invalid-key" }"""), logs);
 
@@ -299,16 +299,16 @@ public class RateProviderTests
     private static HttpResponseMessage Respond(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    private static ExchangeRateApiProvider Provider(string body, ListLogger? logs = null,
+    private static ExchangeRateApiProvider Provider(string body, ListLogger<ExchangeRateApiProvider>? logs = null,
         string apiKey = FakeKey, Action<HttpRequestMessage>? onRequest = null) =>
         Provider(Respond(HttpStatusCode.OK, body), logs, apiKey, onRequest);
 
-    private static ExchangeRateApiProvider Provider(HttpResponseMessage response, ListLogger? logs = null,
+    private static ExchangeRateApiProvider Provider(HttpResponseMessage response, ListLogger<ExchangeRateApiProvider>? logs = null,
         string apiKey = FakeKey, Action<HttpRequestMessage>? onRequest = null) =>
         Provider(_ => Task.FromResult(response), logs: logs, apiKey: apiKey, onRequest: onRequest);
 
     private static ExchangeRateApiProvider Provider(Func<CancellationToken, Task<HttpResponseMessage>> respond,
-        int timeoutSeconds = 10, ListLogger? logs = null, string apiKey = FakeKey,
+        int timeoutSeconds = 10, ListLogger<ExchangeRateApiProvider>? logs = null, string apiKey = FakeKey,
         Action<HttpRequestMessage>? onRequest = null)
     {
         var options = new RateProviderOptions
@@ -322,7 +322,7 @@ public class RateProviderTests
             onRequest?.Invoke(request);
             return respond(ct);
         });
-        return new ExchangeRateApiProvider(new HttpClient(handler), Options.Create(options), logs ?? new ListLogger());
+        return new ExchangeRateApiProvider(new HttpClient(handler), Options.Create(options), logs ?? new ListLogger<ExchangeRateApiProvider>());
     }
 
     private class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
@@ -330,19 +330,6 @@ public class RateProviderTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
             respond(request, ct);
-    }
-
-    /// <summary>Keeps every log line, so the tests can check what was written.</summary>
-    private class ListLogger : ILogger<ExchangeRateApiProvider>
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
-            Lines.Add(formatter(state, exception) + (exception is null ? "" : " " + exception));
     }
 }
 

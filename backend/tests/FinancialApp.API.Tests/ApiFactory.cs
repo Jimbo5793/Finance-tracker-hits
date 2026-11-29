@@ -38,6 +38,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
+        // The nightly rate job would call the real rate API; RateJobTests start it themselves.
+        builder.UseSetting("RateJob:Enabled", "false");
 
         builder.ConfigureTestServices(services =>
             services.AddAuthentication(TestAuthHandler.SchemeName)

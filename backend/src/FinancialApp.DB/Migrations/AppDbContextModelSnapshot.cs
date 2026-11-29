@@ -39,6 +39,10 @@ namespace FinancialApp.DB.Migrations
                 .StartsAt(13000001L)
                 .HasMax(13999999L);
 
+            modelBuilder.HasSequence<int>("rate_job_runs_id_seq")
+                .StartsAt(17000001L)
+                .HasMax(17999999L);
+
             modelBuilder.HasSequence<int>("subcategories_id_seq")
                 .StartsAt(15000001L)
                 .HasMax(15999999L);
@@ -408,6 +412,60 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_operations_transfer_wallets", "(type = 'transfer' AND to_wallet_id IS NOT NULL AND to_wallet_id <> wallet_id) OR (type <> 'transfer' AND to_wallet_id IS NULL)");
 
                             t.HasCheckConstraint("ck_operations_type", "type IN ('income', 'expense', 'transfer')");
+                        });
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.RateJobRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('rate_job_runs_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "rate_job_runs_id_seq");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("finished_at");
+
+                    b.Property<DateOnly?>("RateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("rate_date");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_rate_job_runs_started_at");
+
+                    b.ToTable("rate_job_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rate_job_runs_attempts", "attempts >= 1");
+
+                            t.HasCheckConstraint("ck_rate_job_runs_id_range", "id BETWEEN 17000001 AND 17999999");
+
+                            t.HasCheckConstraint("ck_rate_job_runs_result", "(status = 'succeeded' AND rate_date IS NOT NULL AND error IS NULL) OR (status = 'failed' AND rate_date IS NULL AND error IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_rate_job_runs_status", "status IN ('succeeded', 'failed')");
                         });
                 });
 

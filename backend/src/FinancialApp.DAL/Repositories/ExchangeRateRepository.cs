@@ -1,4 +1,5 @@
 using FinancialApp.DB;
+using FinancialApp.DB.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinancialApp.DAL.Repositories;
@@ -40,5 +41,30 @@ public class ExchangeRateRepository(AppDbContext db) : IExchangeRateRepository
             .ToDictionaryAsync(r => r.CurrencyCode, r => r.Rate, ct);
 
         return new RateLookup(day, rates, []);
+    }
+
+    public async Task SaveRatesAsync(
+        DateOnly date, IReadOnlyDictionary<string, decimal> rates, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var codes = rates.Keys.ToArray();
+        var existing = await db.ExchangeRates
+            .Where(r => r.RateDate == date && codes.Contains(r.CurrencyCode))
+            .ToDictionaryAsync(r => r.CurrencyCode, ct);
+
+        foreach (var (code, rate) in rates)
+        {
+            if (existing.TryGetValue(code, out var row))
+            {
+                row.Rate = rate;
+                row.FetchedAt = DateTime.UtcNow;
+            }
+            else
+                db.ExchangeRates.Add(new ExchangeRate { CurrencyCode = code, RateDate = date, Rate = rate });
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 }

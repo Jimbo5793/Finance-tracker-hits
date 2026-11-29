@@ -27,6 +27,7 @@ services:
       Jwt__Key: ${JWT_KEY}
       Seed__Password: ${SEED_PASSWORD}
       RateProvider__ApiKey: ${RATE_PROVIDER_API_KEY:-}
+      RateJob__RunAtUtc: ${RATE_JOB_RUN_AT_UTC:-00:10}
     depends_on:
       db:
         condition: service_healthy
