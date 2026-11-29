@@ -49,6 +49,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
         // The nightly rate job would call the real rate API; RateJobTests start it themselves.
         builder.UseSetting("RateJob:Enabled", "false");
+        // POST /auth/login issues real tokens (the API itself uses TestAuthHandler instead).
+        builder.UseSetting("Jwt:Key", "test-only-signing-key-0123456789abcdef");
 
         builder.ConfigureLogging(logging => logging.AddProvider(Logs).AddFilter<ListLoggerProvider>(null, LogLevel.Trace));
 

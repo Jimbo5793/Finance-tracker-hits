@@ -16,6 +16,8 @@ public class PendingSignupConfig : IEntityTypeConfiguration<PendingSignup>
             // same rule as users.username
             t.HasCheckConstraint("ck_pending_signups_username_format",
                 "char_length(username) BETWEEN 3 AND 30 AND username !~ '[@[:space:]]'");
+            t.HasCheckConstraint("ck_pending_signups_failed_attempts",
+                $"failed_attempts BETWEEN 0 AND {PendingSignup.MaxFailedAttempts}");
         });
 
         b.HasKey(p => p.Id);
@@ -24,6 +26,7 @@ public class PendingSignupConfig : IEntityTypeConfiguration<PendingSignup>
         b.Property(p => p.Username).HasColumnName("username").HasColumnType("citext").IsRequired();
         b.Property(p => p.PasswordHash).HasColumnName("password_hash").IsRequired();
         b.Property(p => p.CodeHash).HasColumnName("code_hash").IsRequired();
+        b.Property(p => p.FailedAttempts).HasColumnName("failed_attempts");
         b.Property(p => p.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");
         b.Property(p => p.CreatedAt).HasColumnName("created_at")
             .HasColumnType("timestamptz").HasDefaultValueSql("now()");

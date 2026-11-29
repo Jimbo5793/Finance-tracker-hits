@@ -70,6 +70,73 @@ public class SignupService(
             address!, username!, expiresAt));
     }
 
+    public async Task<VerifySignupResult> VerifyAsync(VerifySignupRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var address = request.Email?.Trim();
+        if (string.IsNullOrEmpty(address))
+            errors["email"] = ["Email is required."];
+        var code = request.Code?.Trim();
+        if (string.IsNullOrEmpty(code))
+            errors["code"] = ["Code is required."];
+        else if (code.Length != 6 || !code.All(char.IsAsciiDigit))
+            errors["code"] = ["The code has 6 digits."];
+        if (errors.Count > 0)
+            return VerifySignupResult.Invalid(errors);
+
+        var signup = await pending.FindByEmailAsync(address!, ct);
+        if (signup is null || signup.FailedAttempts >= PendingSignup.MaxFailedAttempts)
+            return VerifySignupResult.NoPendingSignup();
+
+        if (signup.ExpiresAt <= time.GetUtcNow().UtcDateTime)
+        {
+            await pending.DeleteAsync(signup.Id, ct);
+            return VerifySignupResult.Expired();
+        }
+
+        if (hasher.VerifyHashedPassword(new User(), signup.CodeHash, code!) == PasswordVerificationResult.Failed)
+        {
+            var failed = await pending.AddFailedAttemptAsync(signup.Id, ct);
+            var left = Math.Max(0, PendingSignup.MaxFailedAttempts - failed);
+            logger.LogInformation("Wrong verification code; {TriesLeft} tries left.", left);
+            if (left > 0)
+                return VerifySignupResult.WrongCode(left,
+                    $"The code is wrong. {left} {(left == 1 ? "try" : "tries")} left.");
+
+            await pending.DeleteAsync(signup.Id, ct);
+            return VerifySignupResult.WrongCode(0, "The code is wrong. No tries left. Sign up again.");
+        }
+
+        // The username or email may have been taken after the sign-up started. Then this sign-up can never
+        // succeed, so it is deleted and the person signs up again.
+        if (await users.UsernameExistsAsync(signup.Username, ct))
+            return await TakenAsync(signup, "username", ct);
+        if (await users.EmailExistsAsync(signup.Email, ct))
+            return await TakenAsync(signup, "email", ct);
+
+        try
+        {
+            var user = await pending.CompleteAsync(signup, ct);
+            logger.LogInformation("Sign-up verified; user {UserId} created.", user.Id);
+            return VerifySignupResult.Created(new VerifiedUserDto(user.Id, user.Email, user.Username!));
+        }
+        catch (UserTakenException ex)
+        {
+            return await TakenAsync(signup, ex.Field, ct);
+        }
+    }
+
+    private async Task<VerifySignupResult> TakenAsync(PendingSignup signup, string field, CancellationToken ct)
+    {
+        await pending.DeleteAsync(signup.Id, ct);
+        return VerifySignupResult.Invalid(new Dictionary<string, string[]>
+        {
+            [field] = [field == "username"
+                ? "This username was taken after you signed up. Sign up again with another username."
+                : "An account with this email was created after you signed up. Log in instead."],
+        });
+    }
+
     public static string EmailBody(string code) =>
         $"""
         Hello,

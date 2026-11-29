@@ -449,6 +449,10 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("timestamptz")
                         .HasColumnName("expires_at");
 
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempts");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
@@ -468,6 +472,8 @@ namespace FinancialApp.DB.Migrations
                     b.ToTable("pending_signups", null, t =>
                         {
                             t.HasCheckConstraint("ck_pending_signups_email_format", "email LIKE '%@%' AND char_length(email) <= 255");
+
+                            t.HasCheckConstraint("ck_pending_signups_failed_attempts", "failed_attempts BETWEEN 0 AND 5");
 
                             t.HasCheckConstraint("ck_pending_signups_id_range", "id BETWEEN 18000001 AND 18999999");
 

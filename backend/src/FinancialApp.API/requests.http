@@ -141,3 +141,15 @@ Content-Type: application/json
   "username": "newuser",
   "password": "at least 8 characters"
 }
+
+### verify the sign-up with the code from the email: 201 creates the user, who can log in now
+### wrong code: 400 with "triesLeft" (after 5 wrong codes the sign-up is deleted)
+### expired: 410 "The code has expired. Sign up again."; no pending sign-up: 404 "Sign up again."
+### username or email taken after the sign-up started: 400 naming the field
+POST http://localhost:5080/auth/verify
+Content-Type: application/json
+
+{
+  "email": "new.user@example.test",
+  "code": "123456"
+}

@@ -6,4 +6,5 @@ public static class AuditActions
     public const string OperationCreated = "operation.created";
     public const string CategoryCreated = "category.created";
     public const string SubcategoryCreated = "subcategory.created";
+    public const string UserCreated = "user.created";
 }

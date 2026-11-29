@@ -77,6 +77,47 @@ public class AuthController(IAuthService auth, ISignupService signup) : Controll
         }
     }
 
+    /// <summary>
+    /// Checks the emailed code. 201 with the new user (who can log in now), 400 when the code is wrong
+    /// (with "triesLeft"; after 5 wrong codes the sign-up is deleted) or the username/email was taken meanwhile,
+    /// 410 when the code has expired, 404 "Sign up again." when there is no pending sign-up for the email.
+    /// </summary>
+    [HttpPost("verify")]
+    [AllowAnonymous]
+    [ProducesResponseType<VerifiedUserDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public async Task<ActionResult<VerifiedUserDto>> Verify(
+        [FromBody, ValidateNever] VerifySignupRequest request, CancellationToken ct)
+    {
+        var result = await signup.VerifyAsync(request, ct);
+
+        switch (result.Outcome)
+        {
+            case VerifyOutcome.Created:
+                return StatusCode(StatusCodes.Status201Created, result.User);
+
+            case VerifyOutcome.Invalid or VerifyOutcome.WrongCode:
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var (field, messages) in result.Errors!)
+                foreach (var message in messages)
+                    modelState.AddModelError(field, message);
+                var problem = ProblemDetailsFactory.CreateValidationProblemDetails(HttpContext, modelState);
+                if (result.TriesLeft is not null)
+                    problem.Extensions["triesLeft"] = result.TriesLeft;
+                return BadRequest(problem);
+            }
+
+            case VerifyOutcome.Expired:
+                return StatusCode(StatusCodes.Status410Gone, new { title = "The code has expired. Sign up again." });
+
+            default:
+                return NotFound(new { title = "Sign up again." });
+        }
+    }
+
     [HttpPost("logout")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

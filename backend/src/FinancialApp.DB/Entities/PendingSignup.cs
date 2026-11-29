@@ -6,11 +6,15 @@ namespace FinancialApp.DB.Entities;
 /// </summary>
 public class PendingSignup
 {
+    /// <summary>After this many wrong codes the pending sign-up is deleted.</summary>
+    public const int MaxFailedAttempts = 5;
+
     public int Id { get; set; }
     public string Email { get; set; } = "";
     public string Username { get; set; } = "";
     public string PasswordHash { get; set; } = "";
     public string CodeHash { get; set; } = "";
     public DateTime ExpiresAt { get; set; }
+    public int FailedAttempts { get; set; }
     public DateTime CreatedAt { get; set; }
 }
