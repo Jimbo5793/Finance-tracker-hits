@@ -7,6 +7,12 @@ public interface IOperationRepository
     Task<IReadOnlyDictionary<int, decimal>> GetNetByWalletAsync(IReadOnlyCollection<int> walletIds, CancellationToken ct = default);
     Task CreateWithAuditAsync(Operation operation, int userId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Deletes the operation and writes an audit log entry with its values, in one transaction.
+    /// False (and nothing written) if it was already gone.
+    /// </summary>
+    Task<bool> DeleteWithAuditAsync(Operation operation, int userId, CancellationToken ct = default);
+
     /// <summary>The operation if it is in one of the user's wallets, otherwise null.</summary>
     Task<Operation?> GetForUserAsync(int id, int userId, CancellationToken ct = default);
 

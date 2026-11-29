@@ -12,6 +12,12 @@ public interface IOperationService
     /// </summary>
     Task<UpdateOperationResult> UpdateAsync(int userId, int id, CreateOperationRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Deletes an income, expense or transfer of the current month, with an audit log entry that keeps its values.
+    /// Operations of previous months cannot be deleted.
+    /// </summary>
+    Task<DeleteOperationResult> DeleteAsync(int userId, int id, CancellationToken ct = default);
+
     /// <summary>One operation of the user, or null if there is none with this id.</summary>
     Task<OperationDto?> GetByIdAsync(int userId, int id, CancellationToken ct = default);
 

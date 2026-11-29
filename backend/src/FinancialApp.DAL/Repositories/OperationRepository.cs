@@ -91,6 +91,27 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
         await tx.CommitAsync(ct);
     }
 
+    public async Task<bool> DeleteWithAuditAsync(Operation operation, int userId, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        if (await db.Operations.Where(o => o.Id == operation.Id).ExecuteDeleteAsync(ct) == 0)
+            return false;
+
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = userId,
+            Action = AuditActions.OperationDeleted,
+            EntityType = "operation",
+            EntityId = operation.Id,
+            Data = JsonSerializer.Serialize(AuditValues(operation), JsonSerializerOptions.Web),
+        });
+        await db.SaveChangesAsync(ct);
+
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
     private static object AuditValues(Operation operation) => new
     {
         operation.WalletId,

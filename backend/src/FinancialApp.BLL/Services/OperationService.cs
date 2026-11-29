@@ -62,6 +62,21 @@ public class OperationService(
         return UpdateOperationResult.Updated(ToDto(operation));
     }
 
+    public async Task<DeleteOperationResult> DeleteAsync(int userId, int id, CancellationToken ct = default)
+    {
+        var operation = await operations.GetForUserAsync(id, userId, ct);
+        if (operation is null)
+            return DeleteOperationResult.NotFound();
+
+        if (!IsInMonth(DateOnly.FromDateTime(operation.OccurredAt), DateOnly.FromDateTime(DateTime.UtcNow)))
+            return DeleteOperationResult.NotDeletable(PreviousMonthMessage);
+
+        // Balances are calculated from the operations, so both wallets of a transfer are right again at once.
+        return await operations.DeleteWithAuditAsync(operation, userId, ct)
+            ? DeleteOperationResult.Deleted()
+            : DeleteOperationResult.NotFound(); // deleted by a parallel request
+    }
+
     public async Task<OperationDto?> GetByIdAsync(int userId, int id, CancellationToken ct = default) =>
         await operations.GetForUserAsync(id, userId, ct) is { } operation ? ToDto(operation) : null;
 

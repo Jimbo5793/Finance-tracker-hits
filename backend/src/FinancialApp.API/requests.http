@@ -171,3 +171,8 @@ Content-Type: application/json
   "amount": 35,
   "comment": "with dessert"
 }
+
+### delete an income, expense or transfer of this month (204); the balances are right again at once
+### previous month: 409 "Operations of previous months cannot be changed."; another user's operation: 404
+DELETE http://localhost:5080/operations/13000001
+Authorization: Bearer <token>

@@ -145,6 +145,29 @@ public class OperationsController(IOperationService service) : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Deletes an income, expense or transfer of the current month. 204 when deleted, 404 if the operation
+    /// is not the user's, 409 for an operation of a previous month (then it stays).
+    /// </summary>
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var result = await service.DeleteAsync(userId.Value, id, ct);
+
+        return result.Outcome switch
+        {
+            DeleteOperationOutcome.Deleted => NoContent(),
+            DeleteOperationOutcome.NotDeletable => Conflict(new { title = result.Message }),
+            _ => NotFound(new { title = "Operation not found." }),
+        };
+    }
+
     [HttpPost("transfers")]
     [ProducesResponseType<OperationDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
