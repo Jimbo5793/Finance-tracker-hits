@@ -13,4 +13,7 @@ public class UserRepository(AppDbContext db) : IUserRepository
 
     public Task<bool> EmailExistsAsync(string email, CancellationToken ct = default) =>
         db.Users.AnyAsync(u => u.Email == email, ct);
+
+    public Task<bool> UsernameExistsAsync(string username, CancellationToken ct = default) =>
+        db.Users.AnyAsync(u => u.Username == username, ct);
 }

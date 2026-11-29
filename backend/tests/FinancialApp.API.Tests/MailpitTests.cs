@@ -120,7 +120,8 @@ public partial class MailpitTests(ApiFactory api) : IAsyncLifetime
     }
 
     private static StringContent Json(string email) =>
-        new($$"""{ "email": "{{email}}", "password": "correct horse" }""", Encoding.UTF8, "application/json");
+        new($$"""{ "email": "{{email}}", "username": "u{{Guid.NewGuid().ToString("N")[..20]}}", "password": "correct horse 1" }""",
+            Encoding.UTF8, "application/json");
 
     private HttpClient MailpitApi() =>
         new() { BaseAddress = new Uri($"http://{_mailpit.Hostname}:{_mailpit.GetMappedPublicPort(8025)}/") };

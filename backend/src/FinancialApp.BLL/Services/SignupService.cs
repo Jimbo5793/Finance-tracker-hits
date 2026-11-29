@@ -18,6 +18,8 @@ public class SignupService(
 {
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
     public const int MaxEmailLength = 255;
+    public const int MinUsernameLength = 3;
+    public const int MaxUsernameLength = 30;
     public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 128;
 
@@ -27,10 +29,14 @@ public class SignupService(
     {
         var errors = new Dictionary<string, string[]>();
         var address = ValidateEmail(request.Email, errors);
+        var username = ValidateUsername(request.Username, errors);
         ValidatePassword(request.Password, errors);
 
+        // Names and emails are compared ignoring case, like the citext columns.
         if (address is not null && await users.EmailExistsAsync(address, ct))
             errors["email"] = ["An account with this email already exists."];
+        if (username is not null && await users.UsernameExistsAsync(username, ct))
+            errors["username"] = ["This username is already taken."];
 
         if (errors.Count > 0)
             return SignupResult.Invalid(errors);
@@ -52,13 +58,16 @@ public class SignupService(
         await pending.SaveAsync(new PendingSignup
         {
             Email = address!,
+            Username = username!,
             PasswordHash = hasher.HashPassword(new User { Email = address! }, request.Password!),
             CodeHash = hasher.HashPassword(new User { Email = address! }, code),
             ExpiresAt = expiresAt,
         }, ct);
 
         logger.LogInformation("Verification code sent; the pending sign-up expires at {ExpiresAt:u}.", expiresAt);
-        return SignupResult.Pending(new SignupResponse(address!, expiresAt));
+        return SignupResult.Pending(new SignupResponse(
+            $"We sent a 6-digit code to {address}. It is valid for {CodeLifetime.TotalMinutes:0} minutes.",
+            address!, username!, expiresAt));
     }
 
     public static string EmailBody(string code) =>
@@ -84,6 +93,22 @@ public class SignupService(
         return null;
     }
 
+    private static string? ValidateUsername(string? value, Dictionary<string, string[]> errors)
+    {
+        var username = value?.Trim();
+        if (string.IsNullOrEmpty(username))
+            errors["username"] = ["Username is required."];
+        else if (username.Length < MinUsernameLength || username.Length > MaxUsernameLength)
+            errors["username"] = [$"Username must be {MinUsernameLength} to {MaxUsernameLength} characters."];
+        else if (username.Any(char.IsWhiteSpace))
+            errors["username"] = ["Username cannot contain spaces."];
+        else if (username.Contains('@'))
+            errors["username"] = ["Username cannot contain @."];
+        else
+            return username;
+        return null;
+    }
+
     private static void ValidatePassword(string? value, Dictionary<string, string[]> errors)
     {
         if (string.IsNullOrEmpty(value))
@@ -92,5 +117,7 @@ public class SignupService(
             errors["password"] = [$"Password must be at least {MinPasswordLength} characters."];
         else if (value.Length > MaxPasswordLength)
             errors["password"] = [$"Password can be at most {MaxPasswordLength} characters."];
+        else if (value.All(char.IsLetter))
+            errors["password"] = ["Password must contain at least one digit or symbol."];
     }
 }

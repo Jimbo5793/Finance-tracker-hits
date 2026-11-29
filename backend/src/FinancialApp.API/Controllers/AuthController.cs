@@ -42,7 +42,8 @@ public class AuthController(IAuthService auth, ISignupService signup) : Controll
     }
     
     /// <summary>
-    /// Sends a 6-digit verification code to the email and saves a pending sign-up that expires in 10 minutes.
+    /// Sends a 6-digit verification code to the email and saves a pending sign-up (email, username,
+    /// hashed password, hashed code) that expires in 10 minutes.
     /// 202 when the email was sent, 400 naming each wrong field, 503 when the email could not be sent
     /// (then nothing is saved).
     /// </summary>

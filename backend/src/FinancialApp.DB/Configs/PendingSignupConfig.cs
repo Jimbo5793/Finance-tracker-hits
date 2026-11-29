@@ -13,11 +13,15 @@ public class PendingSignupConfig : IEntityTypeConfiguration<PendingSignup>
             t.HasCheckConstraint("ck_pending_signups_id_range",
                 $"id BETWEEN {IdRanges.PendingSignupsStart} AND {IdRanges.PendingSignupsEnd}");
             t.HasCheckConstraint("ck_pending_signups_email_format", "email LIKE '%@%' AND char_length(email) <= 255");
+            // same rule as users.username
+            t.HasCheckConstraint("ck_pending_signups_username_format",
+                "char_length(username) BETWEEN 3 AND 30 AND username !~ '[@[:space:]]'");
         });
 
         b.HasKey(p => p.Id);
         b.Property(p => p.Id).HasColumnName("id").UseSequence("pending_signups_id_seq");
         b.Property(p => p.Email).HasColumnName("email").HasColumnType("citext").IsRequired();
+        b.Property(p => p.Username).HasColumnName("username").HasColumnType("citext").IsRequired();
         b.Property(p => p.PasswordHash).HasColumnName("password_hash").IsRequired();
         b.Property(p => p.CodeHash).HasColumnName("code_hash").IsRequired();
         b.Property(p => p.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");

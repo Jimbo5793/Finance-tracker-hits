@@ -130,6 +130,7 @@ Authorization: Bearer <token>
 GET http://localhost:5080/categories
 
 ### sign up: emails a 6-digit code (valid 10 minutes) and saves a pending sign-up (202)
+### username 3-30 characters without spaces or @; password 8-128 characters, not only letters
 ### in Docker the email shows up in Mailpit: http://localhost:8025
 ### mail server down: 503 "Could not send the email. Try again." and nothing is saved
 POST http://localhost:5080/auth/signup
@@ -137,5 +138,6 @@ Content-Type: application/json
 
 {
   "email": "new.user@example.test",
+  "username": "newuser",
   "password": "at least 8 characters"
 }

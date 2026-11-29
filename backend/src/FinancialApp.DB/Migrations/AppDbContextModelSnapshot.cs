@@ -454,6 +454,11 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("username");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
@@ -465,6 +470,8 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_pending_signups_email_format", "email LIKE '%@%' AND char_length(email) <= 255");
 
                             t.HasCheckConstraint("ck_pending_signups_id_range", "id BETWEEN 18000001 AND 18999999");
+
+                            t.HasCheckConstraint("ck_pending_signups_username_format", "char_length(username) BETWEEN 3 AND 30 AND username !~ '[@[:space:]]'");
                         });
                 });
 
