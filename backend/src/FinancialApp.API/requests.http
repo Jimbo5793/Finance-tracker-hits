@@ -153,3 +153,21 @@ Content-Type: application/json
   "email": "new.user@example.test",
   "code": "123456"
 }
+
+### one operation of the logged-in user (404 "Operation not found." for someone else's)
+GET http://localhost:5080/operations/13000001
+Authorization: Bearer <token>
+
+### change an income or expense of this month: same body as POST /operations (200)
+### a missing type or date keeps the operation's own value; fields that are not sent are removed
+### transfer or previous month: 409; another user's operation: 404; wrong value: 400 naming the field
+PUT http://localhost:5080/operations/13000001
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "walletId": 11000001,
+  "title": "Lunch",
+  "amount": 35,
+  "comment": "with dessert"
+}

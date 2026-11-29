@@ -52,28 +52,62 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
             Action = AuditActions.OperationCreated,
             EntityType = "operation",
             EntityId = operation.Id,
-            Data = JsonSerializer.Serialize(new
-            {
-                operation.WalletId,
-                operation.ToWalletId,
-                operation.Type,
-                operation.Title,
-                operation.Amount,
-                operation.ToAmount,
-                ExchangeRate = operation.ConversionRate,
-                operation.RateDate,
-                Date = DateOnly.FromDateTime(operation.OccurredAt),
-                operation.CategoryId,
-                operation.SubcategoryId,
-                Mandatory = operation.IsMandatory,
-                operation.Comment,
-                operation.TaxAmount,
-            }, JsonSerializerOptions.Web),
+            Data = JsonSerializer.Serialize(AuditValues(operation), JsonSerializerOptions.Web),
         });
         await db.SaveChangesAsync(ct);
 
         await tx.CommitAsync(ct);
     }
+
+    public Task<Operation?> GetForUserAsync(int id, int userId, CancellationToken ct = default) =>
+        db.Operations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id && o.Wallet!.UserId == userId, ct);
+
+    public async Task UpdateWithAuditAsync(Operation old, Operation changed, int userId, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var row = await db.Operations.SingleAsync(o => o.Id == changed.Id, ct);
+        row.WalletId = changed.WalletId;
+        row.Type = changed.Type;
+        row.Title = changed.Title;
+        row.Amount = changed.Amount;
+        row.OccurredAt = changed.OccurredAt;
+        row.CategoryId = changed.CategoryId;
+        row.SubcategoryId = changed.SubcategoryId;
+        row.IsMandatory = changed.IsMandatory;
+        row.Comment = changed.Comment;
+        row.TaxAmount = changed.TaxAmount;
+
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = userId,
+            Action = AuditActions.OperationUpdated,
+            EntityType = "operation",
+            EntityId = row.Id,
+            Data = JsonSerializer.Serialize(new { Old = AuditValues(old), New = AuditValues(row) }, JsonSerializerOptions.Web),
+        });
+        await db.SaveChangesAsync(ct);
+
+        await tx.CommitAsync(ct);
+    }
+
+    private static object AuditValues(Operation operation) => new
+    {
+        operation.WalletId,
+        operation.ToWalletId,
+        operation.Type,
+        operation.Title,
+        operation.Amount,
+        operation.ToAmount,
+        ExchangeRate = operation.ConversionRate,
+        operation.RateDate,
+        Date = DateOnly.FromDateTime(operation.OccurredAt),
+        operation.CategoryId,
+        operation.SubcategoryId,
+        Mandatory = operation.IsMandatory,
+        operation.Comment,
+        operation.TaxAmount,
+    };
 
     public async Task<IReadOnlyList<Operation>> GetForUserAsync(
         int userId, int? walletId, string? type, int limit, int offset, CancellationToken ct = default)

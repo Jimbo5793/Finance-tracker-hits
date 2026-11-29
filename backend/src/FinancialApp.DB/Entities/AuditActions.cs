@@ -4,6 +4,7 @@ public static class AuditActions
 {
     public const string WalletCreated = "wallet.created";
     public const string OperationCreated = "operation.created";
+    public const string OperationUpdated = "operation.updated";
     public const string CategoryCreated = "category.created";
     public const string SubcategoryCreated = "subcategory.created";
     public const string UserCreated = "user.created";

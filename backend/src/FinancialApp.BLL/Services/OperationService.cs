@@ -18,7 +18,60 @@ public class OperationService(
 
     private const decimal MaxAmount = 9_999_999_999_999_999.99m;
 
+    public const string PreviousMonthMessage = "Operations of previous months cannot be changed.";
+    public const string TransferMessage = "Transfers cannot be edited.";
+
     public async Task<CreateOperationResult> CreateAsync(int userId, CreateOperationRequest request, CancellationToken ct = default)
+    {
+        var (operation, errors) = await ValidateAsync(userId, request, OperationTypes.Expense, null, ct);
+        if (operation is null)
+            return CreateOperationResult.Invalid(errors);
+
+        if (!await wallets.ExistsForUserAsync(operation.WalletId, userId, ct))
+            return CreateOperationResult.WalletNotFound();
+
+        await operations.CreateWithAuditAsync(operation, userId, ct);
+
+        return CreateOperationResult.Created(ToDto(operation));
+    }
+
+    public async Task<UpdateOperationResult> UpdateAsync(
+        int userId, int id, CreateOperationRequest request, CancellationToken ct = default)
+    {
+        var old = await operations.GetForUserAsync(id, userId, ct);
+        if (old is null)
+            return UpdateOperationResult.NotFound();
+        if (old.Type == OperationTypes.Transfer)
+            return UpdateOperationResult.NotEditable(TransferMessage);
+
+        var oldDate = DateOnly.FromDateTime(old.OccurredAt);
+        if (!IsInMonth(oldDate, DateOnly.FromDateTime(DateTime.UtcNow)))
+            return UpdateOperationResult.NotEditable(PreviousMonthMessage);
+
+        // Same rules as POST, except that a missing type or date keeps the operation's own value.
+        var (operation, errors) = await ValidateAsync(userId, request, old.Type, oldDate, ct);
+        if (operation is null)
+            return UpdateOperationResult.Invalid(errors);
+
+        if (operation.WalletId != old.WalletId && !await wallets.ExistsForUserAsync(operation.WalletId, userId, ct))
+            return UpdateOperationResult.WalletNotFound();
+
+        operation.Id = old.Id;
+        await operations.UpdateWithAuditAsync(old, operation, userId, ct);
+
+        return UpdateOperationResult.Updated(ToDto(operation));
+    }
+
+    public async Task<OperationDto?> GetByIdAsync(int userId, int id, CancellationToken ct = default) =>
+        await operations.GetForUserAsync(id, userId, ct) is { } operation ? ToDto(operation) : null;
+
+    /// <summary>
+    /// Checks an income or expense the way POST and PUT /operations do. Returns the operation (not saved, no id)
+    /// or the errors per field. <paramref name="defaultType"/> and <paramref name="defaultDate"/> (null: today)
+    /// are used when the request has no type or date. Whether the wallet is the user's is checked by the caller.
+    /// </summary>
+    private async Task<(Operation? Operation, Dictionary<string, string[]> Errors)> ValidateAsync(
+        int userId, CreateOperationRequest request, string defaultType, DateOnly? defaultDate, CancellationToken ct)
     {
         var errors = new Dictionary<string, List<string>>();
         void Fail(string field, string message)
@@ -30,10 +83,10 @@ public class OperationService(
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         var walletId = ValidateWalletId(request.WalletId, "walletId", "Wallet", Fail);
-        var type = ValidateType(request.Type, Fail);
+        var type = ValidateType(request.Type, defaultType, Fail);
         var title = ValidateTitle(request.Title, Fail);
         var amount = ValidateAmount(request.Amount, Fail);
-        var date = ValidateDate(request.Date, today, Fail);
+        var date = ValidateDate(request.Date, today, defaultDate ?? today, Fail);
         var categoryId = ValidateOptionalId(request.CategoryId, "categoryId", "Category id", Fail);
         var subcategoryId = ValidateOptionalId(request.SubcategoryId, "subcategoryId", "Subcategory id", Fail);
         var comment = ValidateComment(request.Comment, Fail);
@@ -47,14 +100,11 @@ public class OperationService(
         var mandatory = ValidateMandatory(request.Mandatory, type, subcategoryMandatory, Fail);
 
         if (errors.Count > 0)
-            return CreateOperationResult.Invalid(ToArrays(errors));
+            return (null, ToArrays(errors));
 
-        if (!await wallets.ExistsForUserAsync(walletId!.Value, userId, ct))
-            return CreateOperationResult.WalletNotFound();
-
-        var operation = new Operation
+        return (new Operation
         {
-            WalletId = walletId.Value,
+            WalletId = walletId!.Value,
             Type = type!,
             Title = title!,
             Amount = amount,
@@ -64,11 +114,7 @@ public class OperationService(
             IsMandatory = mandatory,
             Comment = comment,
             TaxAmount = taxAmount,
-        };
-
-        await operations.CreateWithAuditAsync(operation, userId, ct);
-
-        return CreateOperationResult.Created(ToDto(operation));
+        }, []);
     }
 
     public async Task<CreateOperationResult> CreateTransferAsync(
@@ -89,7 +135,7 @@ public class OperationService(
             Fail("toWalletId", "A transfer needs two different wallets.");
         var title = ValidateTitle(request.Title, Fail);
         var amount = ValidateAmount(request.Amount, Fail);
-        var date = ValidateDate(request.Date, today, Fail);
+        var date = ValidateDate(request.Date, today, today, Fail);
         var comment = ValidateComment(request.Comment, Fail);
 
         if (errors.Count > 0)
@@ -227,10 +273,10 @@ public class OperationService(
         return id;
     }
 
-    private static string? ValidateType(JsonElement? json, Action<string, string> fail)
+    private static string? ValidateType(JsonElement? json, string whenMissing, Action<string, string> fail)
     {
         if (!HasValue(json))
-            return OperationTypes.Expense;
+            return whenMissing;
 
         var allowed = string.Join(", ", OperationTypes.Creatable);
         if (json!.Value.ValueKind != JsonValueKind.String)
@@ -241,7 +287,7 @@ public class OperationService(
 
         var value = json.Value.GetString()!;
         if (string.IsNullOrWhiteSpace(value))
-            return OperationTypes.Expense;
+            return whenMissing;
 
         if (string.Equals(value.Trim(), OperationTypes.Transfer, StringComparison.OrdinalIgnoreCase))
         {
@@ -303,10 +349,10 @@ public class OperationService(
         return amount;
     }
 
-    private static DateOnly ValidateDate(string? value, DateOnly today, Action<string, string> fail)
+    private static DateOnly ValidateDate(string? value, DateOnly today, DateOnly whenEmpty, Action<string, string> fail)
     {
         if (string.IsNullOrWhiteSpace(value))
-            return today;
+            return whenEmpty;
 
         if (!DateOnly.TryParseExact(value.Trim(), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
@@ -316,12 +362,15 @@ public class OperationService(
 
         var firstDay = new DateOnly(today.Year, today.Month, 1);
         var lastDay = firstDay.AddMonths(1).AddDays(-1);
-        if (date < firstDay || date > lastDay)
+        if (!IsInMonth(date, today))
             fail("date", $"Date must be in the current month ({firstDay.ToString(DateFormat, CultureInfo.InvariantCulture)} " +
                          $"to {lastDay.ToString(DateFormat, CultureInfo.InvariantCulture)}).");
 
         return date;
     }
+
+    private static bool IsInMonth(DateOnly date, DateOnly today) =>
+        date.Year == today.Year && date.Month == today.Month;
 
     private static int? ValidateOptionalId(JsonElement? value, string field, string label, Action<string, string> fail)
     {

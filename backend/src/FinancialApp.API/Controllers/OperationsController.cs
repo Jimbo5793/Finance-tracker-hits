@@ -85,6 +85,66 @@ public class OperationsController(IOperationService service) : ControllerBase
         }
     }
     
+    /// <summary>One operation of the logged-in user, or 404 "Operation not found."</summary>
+    [HttpGet("{id:int}")]
+    [ProducesResponseType<OperationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<OperationDto>> GetById(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var operation = await service.GetByIdAsync(userId.Value, id, ct);
+        return operation is null ? NotFound(new { title = "Operation not found." }) : Ok(operation);
+    }
+
+    /// <summary>
+    /// Changes an income or expense of the current month. The body is the same as for POST; a missing type or
+    /// date keeps the operation's own value. 200 with the changed operation, 400 naming each wrong field,
+    /// 404 if the operation (or the new wallet) is not the user's, 409 for a transfer or an operation of a
+    /// previous month. Nothing is changed unless the answer is 200.
+    /// </summary>
+    [HttpPut("{id:int}")]
+    [ProducesResponseType<OperationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<OperationDto>> Update(
+        int id,
+        // All validation happens in OperationService, so every error names its field the same way.
+        [FromBody, ValidateNever] CreateOperationRequest request,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var result = await service.UpdateAsync(userId.Value, id, request, ct);
+
+        switch (result.Outcome)
+        {
+            case UpdateOperationOutcome.Updated:
+                return Ok(result.Operation);
+
+            case UpdateOperationOutcome.Invalid:
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var (field, messages) in result.Errors!)
+                foreach (var message in messages)
+                    modelState.AddModelError(field, message);
+                return ValidationProblem(modelState);
+            }
+
+            case UpdateOperationOutcome.NotEditable:
+                return Conflict(new { title = result.Message });
+
+            case UpdateOperationOutcome.WalletNotFound:
+                return NotFound(new { title = "Wallet not found." });
+
+            default:
+                return NotFound(new { title = "Operation not found." });
+        }
+    }
+
     [HttpPost("transfers")]
     [ProducesResponseType<OperationDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
