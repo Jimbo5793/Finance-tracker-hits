@@ -28,9 +28,18 @@ services:
       Seed__Password: ${SEED_PASSWORD}
       RateProvider__ApiKey: ${RATE_PROVIDER_API_KEY:-}
       RateJob__RunAtUtc: ${RATE_JOB_RUN_AT_UTC:-00:10}
+      Smtp__Host: mailpit
+      Smtp__Port: 1025
     depends_on:
       db:
         condition: service_healthy
+
+  # Catches every email the backend sends. Web page: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
 
   proxy:
     image: caddy:2-alpine

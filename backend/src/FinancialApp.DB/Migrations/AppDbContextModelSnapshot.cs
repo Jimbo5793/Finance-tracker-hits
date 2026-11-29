@@ -39,6 +39,10 @@ namespace FinancialApp.DB.Migrations
                 .StartsAt(13000001L)
                 .HasMax(13999999L);
 
+            modelBuilder.HasSequence<int>("pending_signups_id_seq")
+                .StartsAt(18000001L)
+                .HasMax(18999999L);
+
             modelBuilder.HasSequence<int>("rate_job_runs_id_seq")
                 .StartsAt(17000001L)
                 .HasMax(17999999L);
@@ -412,6 +416,55 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_operations_transfer_wallets", "(type = 'transfer' AND to_wallet_id IS NOT NULL AND to_wallet_id <> wallet_id) OR (type <> 'transfer' AND to_wallet_id IS NULL)");
 
                             t.HasCheckConstraint("ck_operations_type", "type IN ('income', 'expense', 'transfer')");
+                        });
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.PendingSignup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('pending_signups_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "pending_signups_id_seq");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pending_signups_email");
+
+                    b.ToTable("pending_signups", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pending_signups_email_format", "email LIKE '%@%' AND char_length(email) <= 255");
+
+                            t.HasCheckConstraint("ck_pending_signups_id_range", "id BETWEEN 18000001 AND 18999999");
                         });
                 });
 

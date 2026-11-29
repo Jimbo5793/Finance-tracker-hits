@@ -25,6 +25,8 @@ public static class BllServiceExtensions
             .RedactLoggedHeaders(["Authorization"]);
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IRateJob, RateJob>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<ISignupService, SignupService>();
         return services;
     }
 }

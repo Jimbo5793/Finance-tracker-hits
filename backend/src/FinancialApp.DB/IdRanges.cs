@@ -25,4 +25,7 @@ public static class IdRanges
 
     public const int RateJobRunsStart = 17000001;
     public const int RateJobRunsEnd = 17999999;
+
+    public const int PendingSignupsStart = 18000001;
+    public const int PendingSignupsEnd = 18999999;
 }

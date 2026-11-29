@@ -15,6 +15,7 @@ public static class DalServiceExtensions
         services.AddScoped<IAuthTokenRepository, AuthTokenRepository>();
         services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
         services.AddScoped<IRateJobRunRepository, RateJobRunRepository>();
+        services.AddScoped<IPendingSignupRepository, PendingSignupRepository>();
         return services;
     }
 }

@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AuthToken> AuthTokens => Set<AuthToken>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<RateJobRun> RateJobRuns => Set<RateJobRun>();
+    public DbSet<PendingSignup> PendingSignups => Set<PendingSignup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -30,6 +31,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.HasSequence<int>("auth_tokens_id_seq").StartsAt(IdRanges.AuthTokensStart).HasMax(IdRanges.AuthTokensEnd);
         modelBuilder.HasSequence<int>("exchange_rates_id_seq").StartsAt(IdRanges.ExchangeRatesStart).HasMax(IdRanges.ExchangeRatesEnd);
         modelBuilder.HasSequence<int>("rate_job_runs_id_seq").StartsAt(IdRanges.RateJobRunsStart).HasMax(IdRanges.RateJobRunsEnd);
+        modelBuilder.HasSequence<int>("pending_signups_id_seq").StartsAt(IdRanges.PendingSignupsStart).HasMax(IdRanges.PendingSignupsEnd);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

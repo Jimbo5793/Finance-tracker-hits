@@ -10,7 +10,7 @@ namespace FinancialApp.API.Controllers;
 
 [ApiController]
 [Route("auth")]
-public class AuthController(IAuthService auth) : ControllerBase
+public class AuthController(IAuthService auth, ISignupService signup) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -41,6 +41,41 @@ public class AuthController(IAuthService auth) : ControllerBase
         }
     }
     
+    /// <summary>
+    /// Sends a 6-digit verification code to the email and saves a pending sign-up that expires in 10 minutes.
+    /// 202 when the email was sent, 400 naming each wrong field, 503 when the email could not be sent
+    /// (then nothing is saved).
+    /// </summary>
+    [HttpPost("signup")]
+    [AllowAnonymous]
+    [ProducesResponseType<SignupResponse>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<SignupResponse>> Signup(
+        [FromBody, ValidateNever] SignupRequest request, CancellationToken ct)
+    {
+        var result = await signup.SignupAsync(request, ct);
+
+        switch (result.Outcome)
+        {
+            case SignupOutcome.Pending:
+                return StatusCode(StatusCodes.Status202Accepted, result.Response);
+
+            case SignupOutcome.Invalid:
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var (field, messages) in result.Errors!)
+                foreach (var message in messages)
+                    modelState.AddModelError(field, message);
+                return ValidationProblem(modelState);
+            }
+
+            default:
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new { title = "Could not send the email. Try again." });
+        }
+    }
+
     [HttpPost("logout")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
