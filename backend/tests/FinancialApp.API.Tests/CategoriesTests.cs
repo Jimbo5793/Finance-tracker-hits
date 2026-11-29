@@ -9,7 +9,8 @@ namespace FinancialApp.API.Tests;
 
 /// <summary>
 /// POST and GET /categories — one test per check in T3FIN-89 (kind), T3FIN-92 (validation),
-/// T3FIN-94 (the list) and T3FIN-116 (mandatory flag), plus the audit log.
+/// T3FIN-94 (the list) and T3FIN-116 (mandatory flag, which moved to subcategories in T3FIN-151/153),
+/// plus the audit log.
 /// </summary>
 [Collection(ApiCollection.Name)]
 public class CategoriesTests(ApiFactory api)
@@ -113,9 +114,6 @@ public class CategoriesTests(ApiFactory api)
     [InlineData("icon", """{ "name": "Salary", "icon": "🍔🍔", "kind": "income" }""")]
     [InlineData("icon", """{ "name": "Salary", "icon": "🍔a", "kind": "income" }""")]
     [InlineData("icon", """{ "name": "Salary", "icon": "123456789012345678901234567890123456789012345678901", "kind": "income" }""")]
-    [InlineData("mandatory", """{ "name": "Salary", "icon": "💰", "kind": "income", "mandatory": true }""")]
-    [InlineData("mandatory", """{ "name": "Rent", "icon": "🏠", "kind": "expense", "mandatory": "yes" }""")]
-    [InlineData("mandatory", """{ "name": "Rent", "icon": "🏠", "kind": "expense", "mandatory": 1 }""")]
     public async Task InvalidField_Returns400NamingTheField_AndSavesNothing(string field, string body)
     {
         var userId = await api.CreateUserAsync();
@@ -129,61 +127,120 @@ public class CategoriesTests(ApiFactory api)
     }
 
     [Fact]
-    public async Task ExpenseCategory_WithMandatoryTrue_IsCreatedAsMandatory()
+    public async Task MandatoryOnACategory_IsIgnored()
     {
+        // Since the Sprint 3 overhaul only subcategories and operations have the mandatory flag.
         var userId = await api.CreateUserAsync();
 
-        var category = await CreateAsync(userId, """{ "name": "Rent", "icon": "🏠", "kind": "expense", "mandatory": true }""");
+        var response = await PostAsync(userId, """{ "name": "Rent", "icon": "🏠", "kind": "expense", "mandatory": true }""");
 
-        Assert.Equal("Rent", category.Name);
-        Assert.True(category.Mandatory);
-        Assert.True(await api.QueryDbAsync(db => db.Categories.Where(c => c.Id == category.Id).Select(c => c.IsMandatory).SingleAsync()));
-    }
-
-    [Theory]
-    [InlineData("""{ "name": "Coffee", "icon": "☕", "kind": "expense" }""")]
-    [InlineData("""{ "name": "Coffee", "icon": "☕", "kind": "expense", "mandatory": null }""")]
-    [InlineData("""{ "name": "Coffee", "icon": "☕", "kind": "expense", "mandatory": false }""")]
-    public async Task ExpenseCategory_WithoutMandatory_IsCreatedAsNonMandatory(string body)
-    {
-        var userId = await api.CreateUserAsync();
-
-        var category = await CreateAsync(userId, body);
-
-        Assert.False(category.Mandatory);
-        Assert.False(await api.QueryDbAsync(db => db.Categories.Where(c => c.Id == category.Id).Select(c => c.IsMandatory).SingleAsync()));
-    }
-
-    [Theory]
-    [InlineData("""{ "name": "Salary", "icon": "💰", "kind": "income" }""")]
-    [InlineData("""{ "name": "Salary", "icon": "💰", "kind": "income", "mandatory": null }""")]
-    [InlineData("""{ "name": "Salary", "icon": "💰", "kind": "income", "mandatory": false }""")]
-    public async Task IncomeCategory_HasNoMandatoryFlag(string body)
-    {
-        var userId = await api.CreateUserAsync();
-
-        var category = await CreateAsync(userId, body);
-
-        Assert.Null(category.Mandatory);
-        Assert.Null(await api.QueryDbAsync(db => db.Categories.Where(c => c.Id == category.Id).Select(c => c.IsMandatory).SingleAsync()));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(doc.RootElement.TryGetProperty("mandatory", out _));
     }
 
     [Fact]
-    public async Task Get_ShowsFlagOnExpenseCategories_AndNoneOnIncome()
+    public async Task ExpenseSubcategory_WithMandatoryTrue_IsCreatedAsMandatory()
     {
         var userId = await api.CreateUserAsync();
-        await CreateAsync(userId, """{ "name": "Rent", "icon": "🏠", "kind": "expense", "mandatory": true }""");
-        await CreateAsync(userId, """{ "name": "Coffee", "icon": "☕", "kind": "expense" }""");
-        await CreateAsync(userId, """{ "name": "Salary", "icon": "💰", "kind": "income" }""");
+        var housing = await CreateAsync(userId, """{ "name": "Housing", "icon": "🏠", "kind": "expense" }""");
+
+        var response = await PostSubcategoryAsync(userId, housing.Id, """{ "name": "Rent", "mandatory": true }""");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var sub = (await response.Content.ReadFromJsonAsync<SubcategoryResponse>())!;
+        Assert.True(sub.Id > 0);
+        Assert.Equal(housing.Id, sub.ParentId);
+        Assert.Equal("Rent", sub.Name);
+        Assert.True(sub.Mandatory);
+        Assert.True(await api.QueryDbAsync(db => db.Subcategories.Where(s => s.Id == sub.Id).Select(s => s.IsMandatory).SingleAsync()));
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "Coffee" }""")]
+    [InlineData("""{ "name": "Coffee", "mandatory": null }""")]
+    [InlineData("""{ "name": "Coffee", "mandatory": false }""")]
+    public async Task ExpenseSubcategory_WithoutMandatory_IsCreatedAsNonMandatory(string body)
+    {
+        var userId = await api.CreateUserAsync();
+        var food = await CreateAsync(userId, """{ "name": "Food", "icon": "🍔", "kind": "expense" }""");
+
+        var sub = await CreateSubcategoryAsync(userId, food.Id, body);
+
+        Assert.False(sub.Mandatory);
+        Assert.False(await api.QueryDbAsync(db => db.Subcategories.Where(s => s.Id == sub.Id).Select(s => s.IsMandatory).SingleAsync()));
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "Bonus" }""")]
+    [InlineData("""{ "name": "Bonus", "mandatory": null }""")]
+    [InlineData("""{ "name": "Bonus", "mandatory": false }""")]
+    public async Task IncomeSubcategory_HasNoMandatoryFlag(string body)
+    {
+        var userId = await api.CreateUserAsync();
+        var salary = await CreateAsync(userId, """{ "name": "Salary", "icon": "💰", "kind": "income" }""");
+
+        var sub = await CreateSubcategoryAsync(userId, salary.Id, body);
+
+        Assert.Null(sub.Mandatory);
+    }
+
+    [Theory]
+    // {expense} and {income} are replaced by the ids of an expense and an income category of the user
+    [InlineData("mandatory", "{income}", """{ "name": "Bonus", "mandatory": true }""")]
+    [InlineData("mandatory", "{expense}", """{ "name": "Rent", "mandatory": "yes" }""")]
+    [InlineData("mandatory", "{expense}", """{ "name": "Rent", "mandatory": 1 }""")]
+    [InlineData("name", "{expense}", """{ "mandatory": true }""")]
+    [InlineData("name", "{expense}", """{ "name": "   " }""")]
+    [InlineData("name", "{expense}", """{ "name": "1234567890123456789012345678901" }""")]
+    [InlineData("parentId", "12999999", """{ "name": "Rent" }""")]
+    public async Task InvalidSubcategory_Returns400NamingTheField_AndSavesNothing(string field, string parent, string body)
+    {
+        var userId = await api.CreateUserAsync();
+        var expense = await CreateAsync(userId, """{ "name": "Housing", "icon": "🏠", "kind": "expense" }""");
+        var income = await CreateAsync(userId, """{ "name": "Salary", "icon": "💰", "kind": "income" }""");
+        var parentId = int.Parse(parent.Replace("{expense}", expense.Id.ToString()).Replace("{income}", income.Id.ToString()));
+
+        var response = await PostSubcategoryAsync(userId, parentId, body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal([field], await ErrorFieldsAsync(response));
+        Assert.Equal(0, await SubcategoryCountAsync(userId));
+    }
+
+    [Fact]
+    public async Task SubcategoryUnderAnotherUsersCategory_IsRefused()
+    {
+        var me = await api.CreateUserAsync();
+        var other = await api.CreateUserAsync();
+        var othersCategory = await CreateAsync(other, """{ "name": "Housing", "icon": "🏠", "kind": "expense" }""");
+
+        var response = await PostSubcategoryAsync(me, othersCategory.Id, """{ "name": "Rent" }""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["parentId"], await ErrorFieldsAsync(response));
+        Assert.Equal(0, await SubcategoryCountAsync(other));
+    }
+
+    [Fact]
+    public async Task Get_ShowsSubcategories_WithFlagUnderExpense_AndNoneUnderIncome()
+    {
+        var userId = await api.CreateUserAsync();
+        var housing = await CreateAsync(userId, """{ "name": "Housing", "icon": "🏠", "kind": "expense" }""");
+        var salary = await CreateAsync(userId, """{ "name": "Salary", "icon": "💰", "kind": "income" }""");
+        await CreateSubcategoryAsync(userId, housing.Id, """{ "name": "Rent", "mandatory": true }""");
+        await CreateSubcategoryAsync(userId, housing.Id, """{ "name": "Decor" }""");
+        await CreateSubcategoryAsync(userId, salary.Id, """{ "name": "Bonus" }""");
 
         var response = await api.ClientFor(userId.ToString()).GetAsync("/categories");
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var flags = doc.RootElement.EnumerateArray()
-            .ToDictionary(c => c.GetProperty("name").GetString()!, c => c.GetProperty("mandatory").ValueKind);
+            .SelectMany(c => c.GetProperty("subcategories").EnumerateArray())
+            .ToDictionary(s => s.GetProperty("name").GetString()!, s => s.GetProperty("mandatory").ValueKind);
 
-        Assert.Equal(JsonValueKind.False, flags["Coffee"]);
         Assert.Equal(JsonValueKind.True, flags["Rent"]);
-        Assert.Equal(JsonValueKind.Null, flags["Salary"]);
+        Assert.Equal(JsonValueKind.False, flags["Decor"]);
+        Assert.Equal(JsonValueKind.Null, flags["Bonus"]);
     }
 
     [Fact]
@@ -324,19 +381,24 @@ public class CategoriesTests(ApiFactory api)
         Assert.Equal("Salary", data.RootElement.GetProperty("name").GetString());
         Assert.Equal("💰", data.RootElement.GetProperty("icon").GetString());
         Assert.Equal("income", data.RootElement.GetProperty("kind").GetString());
-        Assert.Equal(JsonValueKind.Null, data.RootElement.GetProperty("mandatory").ValueKind);
+        Assert.False(data.RootElement.TryGetProperty("mandatory", out _));
     }
 
     [Fact]
-    public async Task MandatoryFlag_IsWrittenToAuditLog()
+    public async Task CreatedSubcategory_IsWrittenToAuditLog_WithMandatoryFlag()
     {
         var userId = await api.CreateUserAsync();
+        var housing = await CreateAsync(userId, """{ "name": "Housing", "icon": "🏠", "kind": "expense" }""");
 
-        var category = await CreateAsync(userId, """{ "name": "Rent", "icon": "🏠", "kind": "expense", "mandatory": true }""");
+        var sub = await CreateSubcategoryAsync(userId, housing.Id, """{ "name": "Rent", "mandatory": true }""");
 
         var entry = await api.QueryDbAsync(db =>
-            db.AuditLog.SingleAsync(a => a.EntityType == "category" && a.EntityId == category.Id));
+            db.AuditLog.SingleAsync(a => a.EntityType == "subcategory" && a.EntityId == sub.Id));
+        Assert.Equal(userId, entry.UserId);
+        Assert.Equal(AuditActions.SubcategoryCreated, entry.Action);
         using var data = JsonDocument.Parse(entry.Data);
+        Assert.Equal("Rent", data.RootElement.GetProperty("name").GetString());
+        Assert.Equal(housing.Id, data.RootElement.GetProperty("parentId").GetInt32());
         Assert.True(data.RootElement.GetProperty("mandatory").GetBoolean());
     }
 
@@ -349,6 +411,17 @@ public class CategoriesTests(ApiFactory api)
         var response = await PostAsync(userId, json);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<CategoryResponse>())!;
+    }
+
+    private Task<HttpResponseMessage> PostSubcategoryAsync(int userId, int parentId, string json) =>
+        api.ClientFor(userId.ToString())
+            .PostAsync($"/categories/{parentId}/subcategories", new StringContent(json, Encoding.UTF8, "application/json"));
+
+    private async Task<SubcategoryResponse> CreateSubcategoryAsync(int userId, int parentId, string json)
+    {
+        var response = await PostSubcategoryAsync(userId, parentId, json);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<SubcategoryResponse>())!;
     }
 
     private async Task<List<CategoryResponse>> GetAsync(int userId, string query)
@@ -367,5 +440,10 @@ public class CategoriesTests(ApiFactory api)
     private Task<int> CategoryCountAsync(int userId) =>
         api.QueryDbAsync(db => db.Categories.CountAsync(c => c.UserId == userId));
 
-    private sealed record CategoryResponse(int Id, string Name, string Icon, string Kind, bool? Mandatory);
+    private Task<int> SubcategoryCountAsync(int userId) =>
+        api.QueryDbAsync(db => db.Subcategories.CountAsync(s => s.Parent!.UserId == userId));
+
+    private sealed record CategoryResponse(int Id, string Name, string Icon, string Kind);
+
+    private sealed record SubcategoryResponse(int Id, int ParentId, string Name, bool? Mandatory);
 }
