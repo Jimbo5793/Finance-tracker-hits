@@ -20,6 +20,8 @@ public static class BllServiceExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ICurrencyConverter, CurrencyConverter>();
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
+        services.AddHttpClient<IRateProvider, ExchangeRateApiProvider>()
+            .RedactLoggedHeaders(["Authorization"]);
         return services;
     }
 }

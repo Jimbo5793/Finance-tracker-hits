@@ -26,6 +26,7 @@ services:
       Database__AutoMigrate: "true"
       Jwt__Key: ${JWT_KEY}
       Seed__Password: ${SEED_PASSWORD}
+      RateProvider__ApiKey: ${RATE_PROVIDER_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

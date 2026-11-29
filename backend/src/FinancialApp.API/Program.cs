@@ -1,5 +1,6 @@
 ﻿using FinancialApp.API.Auth;
 using FinancialApp.BLL;
+using FinancialApp.BLL.Models;
 using FinancialApp.DB;
 using FinancialApp.DB.Entities;
 using FinancialApp.BLL.Services;
@@ -63,6 +64,7 @@ else
 
 builder.Services.AddAuthorization();
 builder.Services.AddBusiness();
+builder.Services.Configure<RateProviderOptions>(builder.Configuration.GetSection(RateProviderOptions.Section));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.Section));
 builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
 builder.Services.AddCors(options =>
