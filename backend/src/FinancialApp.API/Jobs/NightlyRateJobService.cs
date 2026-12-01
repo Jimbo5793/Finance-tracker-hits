@@ -23,6 +23,8 @@ public class NightlyRateJobService(
             return;
         }
 
+        await RunAtStartupIfNeededAsync(stoppingToken);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             var now = time.GetUtcNow();
@@ -54,5 +56,23 @@ public class NightlyRateJobService(
         var utc = now.ToUniversalTime();
         var today = new DateTimeOffset(DateOnly.FromDateTime(utc.UtcDateTime).ToDateTime(runAt), TimeSpan.Zero);
         return today > utc ? today : today.AddDays(1);
+    }
+
+        private async Task RunAtStartupIfNeededAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IRateJob>().RunIfNoRatesAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // never stop the nightly schedule because of this
+            logger.LogError(ex, "The exchange rate run at startup crashed.");
+        }
     }
 }

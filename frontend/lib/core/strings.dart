@@ -136,17 +136,27 @@ class AppStrings {
       "*The transferred amount will be converted to match the destination wallet's currency";
   static const errorToWalletRequired = 'Choose a Wallet';
   static const errorAmountRequiredTransfer = 'Enter the amount';
-  static const noWalletsForTransfer =
-      'Create two wallets first, then you can transfer money between them.';
   static const needTwoWalletsForTransfer =
       'A transfer needs two wallets. Create another one first.';
-  static String transferDifferentCurrencies(String from, String to) =>
-      'These wallets use different currencies ($from and $to). '
-      'Transfers between different currencies are not available yet.';
-  static const transferDone =
-      'A certain amount of value was successfully transferred to another wallet!';
   static String transferTitle(String toWallet) => 'Transfer to $toWallet';
   static const transferTooltip = 'Transfer to other wallet';
+
+  // Different currencies
+  static String transferDifferentCurrencies(String from, String to) =>
+      'These wallets use different currencies ($from → $to). '
+      'The amount is converted at the latest available exchange rate.';
+  static const conversionLoading = 'Getting the exchange rate...';
+  static String conversionPreview(String amount, String converted) =>
+      '$amount ≈ $converted';
+  static String conversionRate(String rate, String date) =>
+      'Rate $rate · rate of $date';
+  static const conversionFailed = 'Could not get the exchange rate.';
+  static String transferDoneSame(String amount, String toWallet) =>
+      '$amount transferred to $toWallet.';
+  static String transferDoneConverted(
+          String sent, String received, String toWallet) =>
+      '$sent transferred to $toWallet. It arrived as $received.';
+
   // Top bar
   static const logOut = 'Log out';
 

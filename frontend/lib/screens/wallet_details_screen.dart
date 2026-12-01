@@ -134,10 +134,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
     final recorded = await showRecordTransferDialog(
       context,
       wallets: widget.walletRepository,
-      categories: widget.categoryRepository,
       operations: widget.operationRepository,
-      initialWallet: wallet,
-      chooseWallet: false, // "From" is this wallet
+      fromWallet: wallet, // the money leaves this wallet
       onAddWallet: () => context.go('/wallets'),
     );
     if (recorded == null || !mounted) return;

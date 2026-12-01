@@ -73,6 +73,19 @@ public class RateJob(
         return run;
     }
 
+    public async Task<RateJobRun?> RunIfNoRatesAsync(CancellationToken ct = default)
+    {
+        var codes = (await currencies.GetAllAsync(ct)).Select(c => c.Code).ToList();
+        if (codes.Count == 0) return null;
+
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var lookup = await rates.GetRatesAsync(codes, today, ct);
+        if (lookup.Found) return null;
+
+        logger.LogInformation("No usable exchange rates saved. Running the exchange rate job once now.");
+        return await RunAsync(ct);
+    }
+
     /// <summary>The batch with only the wanted currencies, or why it cannot be used.</summary>
     private async Task<(RateBatch? Batch, string? Error)> TryGetBatchAsync(IReadOnlyList<string> codes, CancellationToken ct)
     {

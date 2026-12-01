@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/conversion_preview.dart';
 import '../models/operation.dart';
 import 'api_errors.dart';
 
@@ -15,6 +16,18 @@ class OperationLoadException implements Exception {
 class CreateOperationException implements Exception {
   final Map<String, List<String>> fieldErrors;
   const CreateOperationException([this.fieldErrors = const {}]);
+}
+
+/// The backend refused the conversion (no rate for a currency, amount too small/large).
+/// [message] is the backend's text, ready to show.
+class ConversionRateException implements Exception {
+  final String message;
+  const ConversionRateException(this.message);
+}
+
+/// The conversion could not be asked for (no connection, timeout, server error). Retry may work.
+class ConversionFailedException implements Exception {
+  const ConversionFailedException();
 }
 
 class OperationRepository {
@@ -160,6 +173,46 @@ class OperationRepository {
       rethrow;
     } catch (_) {
       throw const CreateOperationException();
+    }
+  }
+
+  /// GET /exchange-rates/convert. Throws [ConversionRateException] (the backend says
+  /// there is no usable rate) or [ConversionFailedException] (try again).
+  Future<ConversionPreview> getConversionPreview({
+    required String from,
+    required String to,
+    required double amount,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/exchange-rates/convert').replace(
+        queryParameters: {
+          'from': from,
+          'to': to,
+          'amount': amount.toStringAsFixed(2),
+        },
+      );
+      final response = await _client
+          .get(uri, headers: await _headers())
+          .timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        return ConversionPreview.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      }
+      if (response.statusCode == 400) {
+        final errors = parseFieldErrors(response.body);
+        final message =
+            errors.values.expand((m) => m).firstOrNull ??
+            parseTitle(response.body) ??
+            'There is no exchange rate for these currencies.';
+        throw ConversionRateException(message);
+      }
+      throw const ConversionFailedException();
+    } on ConversionRateException {
+      rethrow;
+    } catch (_) {
+      throw const ConversionFailedException();
     }
   }
 }

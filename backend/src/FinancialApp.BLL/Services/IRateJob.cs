@@ -11,4 +11,10 @@ public interface IRateJob
     /// The run is always recorded and returned, also when it failed.
     /// </summary>
     Task<RateJobRun> RunAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Runs <see cref="RunAsync"/> only when no day has a rate for every currency (a fresh database,
+    /// or a night the backend was down). Returns null when the saved rates are fine.
+    /// </summary>
+    Task<RateJobRun?> RunIfNoRatesAsync(CancellationToken ct = default);
 }
