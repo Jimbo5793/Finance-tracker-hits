@@ -10,6 +10,13 @@ class Operation {
   final String? comment;
   final double? taxAmount;
 
+  /// Transfers only. [toAmount], [exchangeRate] and [rateDate] are set only when
+  /// the two wallets have different currencies.
+  final int? toWalletId;
+  final double? toAmount;
+  final double? exchangeRate;
+  final DateTime? rateDate;
+
   const Operation({
     required this.id,
     required this.walletId,
@@ -21,9 +28,14 @@ class Operation {
     this.subcategoryId,
     this.comment,
     this.taxAmount,
+    this.toWalletId,
+    this.toAmount,
+    this.exchangeRate,
+    this.rateDate,
   });
 
   bool get isIncome => type.toLowerCase() == 'income';
+  bool get isTransfer => type.toLowerCase() == 'transfer';
 
   factory Operation.fromJson(Map<String, dynamic> json) => Operation(
     id: (json['id'] as num).toInt(),
@@ -32,9 +44,15 @@ class Operation {
     title: (json['title'] as String?) ?? '',
     amount: (json['amount'] as num).toDouble(),
     date: DateTime.parse(json['date'] as String), // "yyyy-MM-dd"
-    categoryId: (json['categoryId'] as num?)?.toInt(), 
+    categoryId: (json['categoryId'] as num?)?.toInt(),
     subcategoryId: (json['subcategoryId'] as num?)?.toInt(),
     comment: json['comment'] as String?,
     taxAmount: (json['taxAmount'] as num?)?.toDouble(),
+    toWalletId: (json['toWalletId'] as num?)?.toInt(),
+    toAmount: (json['toAmount'] as num?)?.toDouble(),
+    exchangeRate: (json['exchangeRate'] as num?)?.toDouble(),
+    rateDate: json['rateDate'] == null
+        ? null
+        : DateTime.tryParse(json['rateDate'] as String),
   );
 }

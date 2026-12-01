@@ -113,4 +113,53 @@ class OperationRepository {
       throw const CreateOperationException();
     }
   }
+
+  /// POST /operations/transfers. Moves [amount] (in the currency of [walletId])
+  /// from [walletId] to [toWalletId]. [date] is "yyyy-MM-dd". Throws
+  /// [CreateOperationException]; field keys are lower case ("towalletid", "walletid", ...).
+  Future<Operation> createTransfer({
+    required int walletId,
+    required int toWalletId,
+    required String title,
+    required double amount,
+    required String date,
+    String? comment,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/operations/transfers'),
+            headers: {...await _headers(), 'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'title': title,
+              'walletId': walletId,
+              'toWalletId': toWalletId,
+              'amount': amount,
+              'date': date,
+              if (comment != null) 'comment': comment,
+            }),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        return Operation.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      }
+      if (response.statusCode == 400) {
+        throw CreateOperationException(parseFieldErrors(response.body));
+      }
+      if (response.statusCode == 404) {
+        // One of the wallets is not the user's (or does not exist).
+        throw CreateOperationException({
+          'walletid': [parseTitle(response.body) ?? 'Wallet not found.'],
+        });
+      }
+      throw const CreateOperationException();
+    } on CreateOperationException {
+      rethrow;
+    } catch (_) {
+      throw const CreateOperationException();
+    }
+  }
 }

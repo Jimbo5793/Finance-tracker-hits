@@ -16,6 +16,7 @@ class WalletSummaryCard extends StatelessWidget {
   final VoidCallback onAddIncome;
   final VoidCallback onAddExpense;
   final VoidCallback onManageCategories;
+  final VoidCallback onTransfer;
 
   const WalletSummaryCard({
     super.key,
@@ -25,6 +26,7 @@ class WalletSummaryCard extends StatelessWidget {
     required this.onAddIncome,
     required this.onAddExpense,
     required this.onManageCategories,
+    required this.onTransfer,
   });
 
   /// "Cash" -> "Cash wallet", "E-wallet" stays "E-wallet".
@@ -143,6 +145,26 @@ class WalletSummaryCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 22,
                 color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Transform.translate(
+              offset: const Offset(0, -6), // lifts it off the text baseline; adjust by eye
+              child: Tooltip(
+                message: AppStrings.transferTooltip,
+                child: Material(
+                  color: AppColors.iconTile,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onTransfer,
+                    child: const SizedBox(
+                      width: 50,
+                      height: 50,
+                      child: Icon(Icons.swap_horiz, size: 24, color: AppColors.iconTileIcon),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

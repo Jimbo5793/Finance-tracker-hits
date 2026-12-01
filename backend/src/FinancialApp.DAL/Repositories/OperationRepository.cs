@@ -135,7 +135,8 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
     {
         var query = db.Operations.AsNoTracking().Where(o => o.Wallet!.UserId == userId);
 
-        if (walletId is not null) query = query.Where(o => o.WalletId == walletId.Value);
+        if (walletId is not null)
+            query = query.Where(o => o.WalletId == walletId.Value || o.ToWalletId == walletId.Value);
         if (type is not null) query = query.Where(o => o.Type == type);
 
         return await query

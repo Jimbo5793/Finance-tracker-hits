@@ -24,6 +24,12 @@ class TransactionsPanel extends StatefulWidget {
   final DateTime month;
   final VoidCallback onRetry;
 
+  /// The wallet this page is about. Tells a transfer that leaves it from one that arrives.
+  final int walletId;
+
+  /// Wallet names by id, for "Transfer to X" / "Transfer from X".
+  final Map<int, String> walletNames;
+
   const TransactionsPanel({
     super.key,
     required this.status,
@@ -32,6 +38,8 @@ class TransactionsPanel extends StatefulWidget {
     required this.currency,
     required this.month,
     required this.onRetry,
+    required this.walletId,
+    this.walletNames = const {},
   });
 
   @override
@@ -74,16 +82,32 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
 
   /// The backend only has a comment, so that is the main line.
   /// Without a comment: the category name, then "Income" / "Expense".
-  String _titleOf(Operation o) => o.title;
+  String _titleOf(Operation o) {
+    if (!o.isTransfer) return o.title;
+    // Money arriving here: the other wallet is the source. Leaving: it is the target.
+    final other = _incoming(o) ? o.walletId : o.toWalletId;
+    final name = other == null ? null : widget.walletNames[other];
+    if (name == null) return o.title; // names not loaded: use the stored title
+    return _incoming(o)
+        ? AppStrings.transferFrom(name)
+        : AppStrings.transferTo(name);
+  }
+
+  /// A transfer that arrives in this wallet (it is stored on the sending wallet).
+  bool _incoming(Operation o) => o.isTransfer && o.walletId != widget.walletId;
 
   List<Operation> get _visible {
     final q = _query.trim().toLowerCase();
     return widget.operations.where((o) {
       if (_filter == _Filter.income && !o.isIncome) return false;
-      if (_filter == _Filter.expense && o.isIncome) return false;
+      // Transfers are neither income nor expense: only the All tab shows them.
+      if (_filter == _Filter.expense && (o.isIncome || o.isTransfer)) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return _titleOf(o).toLowerCase().contains(q) ||
-          _categoryLabel(o).toLowerCase().contains(q);
+          _categoryLabel(o).toLowerCase().contains(q) ||
+          (o.isTransfer && AppStrings.transferChip.toLowerCase().contains(q));
     }).toList();
   }
 
@@ -380,12 +404,20 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
 
   Widget _row(Operation o, bool compact) {
     final category = _categoryOf(o);
+    // A transfer is shown in this wallet's currency: what arrived (toAmount when the
+    // currencies differ) or what left.
+    final signed = o.isTransfer
+        ? (_incoming(o) ? (o.toAmount ?? o.amount) : -o.amount)
+        : (o.isIncome ? o.amount : -o.amount);
+    final amountColor = o.isTransfer
+        ? AppColors.textPrimary
+        : (o.isIncome ? AppColors.income : AppColors.expense);
     final amountText = Text(
-      '${formatSigned(o.isIncome ? o.amount : -o.amount)} ${widget.currency}',
+      '${formatSigned(signed)} ${widget.currency}',
       style: TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w600,
-        color: o.isIncome ? AppColors.income : AppColors.expense,
+        color: amountColor,
       ),
     );
     final title = HighlightedText(
@@ -419,14 +451,17 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
 
     if (compact) {
       final details = [
-        if (category != null) _categoryLabel(o),
+        if (o.isTransfer)
+          AppStrings.transferChip
+        else if (category != null)
+          _categoryLabel(o),
         _dateFormat.format(o.date),
       ].join(' · ');
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           children: [
-            _ArrowBadge(income: o.isIncome),
+            _ArrowBadge(income: o.isIncome, transfer: o.isTransfer),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -459,7 +494,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
             flex: _flexDescription,
             child: Row(
               children: [
-                _ArrowBadge(income: o.isIncome),
+                _ArrowBadge(income: o.isIncome, transfer: o.isTransfer),
                 const SizedBox(width: 14),
                 Expanded(child: titleBlock),
               ],
@@ -469,7 +504,9 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
             flex: _flexCategory,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: category == null
+              child: o.isTransfer
+                  ? const _TransferChip()
+                  : category == null
                   ? const Text(
                       '—',
                       style: TextStyle(color: AppColors.textMuted),
@@ -499,10 +536,26 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
 
 class _ArrowBadge extends StatelessWidget {
   final bool income;
-  const _ArrowBadge({required this.income});
+  final bool transfer;
+  const _ArrowBadge({required this.income, this.transfer = false});
 
   @override
   Widget build(BuildContext context) {
+    if (transfer) {
+      return Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: AppColors.iconTile,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.swap_horiz,
+          size: 18,
+          color: AppColors.iconTileIcon,
+        ),
+      );
+    }
     return Container(
       width: 40,
       height: 40,
@@ -514,6 +567,33 @@ class _ArrowBadge extends StatelessWidget {
         income ? Icons.south_west : Icons.north_east,
         size: 16,
         color: income ? AppColors.income : AppColors.expense,
+      ),
+    );
+  }
+}
+
+/// Stands in the category column for transfers. Not a real category.
+class _TransferChip extends StatelessWidget {
+  const _TransferChip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.chipBackground,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.swap_horiz, size: 14, color: AppColors.textPrimary),
+          SizedBox(width: 5),
+          Text(
+            AppStrings.transferChip,
+            style: TextStyle(fontSize: 13, color: AppColors.textPrimary),
+          ),
+        ],
       ),
     );
   }

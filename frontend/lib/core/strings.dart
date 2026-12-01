@@ -127,6 +127,26 @@ class AppStrings {
       'Create a wallet first, then you can add income to it.';
   static const incomeCreated = 'New Income was created successfully.';
 
+  // Transfer
+  static const recordTransfer = 'Transfer to other wallet';
+  static const transferButton = 'Transfer';
+  static const fieldTransferWallets = 'Wallets';
+  static const hintTransferWallets = 'Select Wallets';
+  static const helperAmountTransfer =
+      "*The transferred amount will be converted to match the destination wallet's currency";
+  static const errorToWalletRequired = 'Choose a Wallet';
+  static const errorAmountRequiredTransfer = 'Enter the amount';
+  static const noWalletsForTransfer =
+      'Create two wallets first, then you can transfer money between them.';
+  static const needTwoWalletsForTransfer =
+      'A transfer needs two wallets. Create another one first.';
+  static String transferDifferentCurrencies(String from, String to) =>
+      'These wallets use different currencies ($from and $to). '
+      'Transfers between different currencies are not available yet.';
+  static const transferDone =
+      'A certain amount of value was successfully transferred to another wallet!';
+  static String transferTitle(String toWallet) => 'Transfer to $toWallet';
+  static const transferTooltip = 'Transfer to other wallet';
   // Top bar
   static const logOut = 'Log out';
 
@@ -210,7 +230,10 @@ class AppStrings {
   static const transactionsEmpty = 'No transactions yet.';
   static const transactionsNoMatch = 'No transactions match your search.';
   static const transactionsError = 'Could not load transactions.';
-
+  static const transferChip = 'Transfer';
+  static String transferTo(String wallet) => 'Transfer to $wallet';
+  static String transferFrom(String wallet) => 'Transfer from $wallet';
+  
   // Temporary, until those tasks are built
   static const recordFormComingSoon = 'The record form is the next task.';
   static const logOutComingSoon = 'Log out comes with the login screen.';

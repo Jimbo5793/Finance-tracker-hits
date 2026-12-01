@@ -15,6 +15,7 @@ import '../widgets/transactions_panel.dart';
 import '../widgets/wallet_summary_card.dart';
 import 'record_income_dialog.dart';
 import 'record_expense_dialog.dart';
+import 'record_transfer_dialog.dart';
 
 enum _WalletStatus { loading, ready, error, notFound }
 
@@ -52,6 +53,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
   TransactionsStatus _status = TransactionsStatus.loading;
   List<Operation> _operations = const [];
   Map<int, Category> _categories = const {};
+  Map<int, String> _walletNames = const {};
 
   @override
   void initState() {
@@ -79,6 +81,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
         if (w.id == widget.walletId) found = w;
       }
       setState(() {
+        _walletNames = {for (final x in wallets) x.id: x.name};
         _wallet = found;
         _walletStatus = found == null
             ? _WalletStatus.notFound
@@ -125,6 +128,24 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
     _loadTransactions();
   }
 
+  Future<void> _recordTransfer() async {
+    final wallet = _wallet;
+    if (wallet == null) return;
+    final recorded = await showRecordTransferDialog(
+      context,
+      wallets: widget.walletRepository,
+      categories: widget.categoryRepository,
+      operations: widget.operationRepository,
+      initialWallet: wallet,
+      chooseWallet: false, // "From" is this wallet
+      onAddWallet: () => context.go('/wallets'),
+    );
+    if (recorded == null || !mounted) return;
+    // This wallet's balance changed.
+    _loadWallet();
+    _loadTransactions();
+  }
+
   void _retryWallet() {
     setState(() => _walletStatus = _WalletStatus.loading);
     _loadWallet();
@@ -164,7 +185,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
   }
 
   double _total({required bool income}) => _operations
-      .where((o) => o.isIncome == income)
+      .where((o) => !o.isTransfer && o.isIncome == income)
       .fold(0.0, (sum, o) => sum + o.amount);
 
   @override
@@ -182,6 +203,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
             monthExpenses: _total(income: false),
             onAddIncome: _recordIncome,
             onAddExpense: _recordExpense,
+            onTransfer: _recordTransfer,
             onManageCategories: () => context.go('/wallets/${widget.walletId}/categories'),
           ),
           const SizedBox(height: 24),
@@ -192,6 +214,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
             currency: wallet.currency,
             month: _month,
             onRetry: _loadTransactions,
+            walletId: widget.walletId,
+            walletNames: _walletNames,
           ),
         ],
       ),

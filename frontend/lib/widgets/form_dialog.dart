@@ -15,6 +15,8 @@ class FormDialog extends StatelessWidget {
   final VoidCallback? onSubmit;
   final bool saving;
   final bool saveFailed;
+  final bool canSubmit;
+  final String? submitLabel;
 
   const FormDialog({
     super.key,
@@ -25,6 +27,8 @@ class FormDialog extends StatelessWidget {
     this.onSubmit,
     this.saving = false,
     this.saveFailed = false,
+    this.canSubmit = true,
+    this.submitLabel,
   });
 
   @override
@@ -161,7 +165,7 @@ class FormDialog extends StatelessWidget {
         const SizedBox(width: 10),
         // Disabled while saving, so a double click cannot send the request twice.
         FilledButton(
-          onPressed: saving ? null : onSubmit,
+          onPressed: (saving || !canSubmit) ? null : onSubmit,
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.onPrimary,
@@ -188,7 +192,7 @@ class FormDialog extends StatelessWidget {
                     Text(AppStrings.saving),
                   ],
                 )
-              : Text(saveFailed ? AppStrings.tryAgain : AppStrings.save),
+              : Text(saveFailed ? AppStrings.tryAgain : (submitLabel ?? AppStrings.save)),
         ),
       ],
     );
