@@ -13,6 +13,7 @@ import 'screens/wallet_details_screen.dart';
 import 'screens/wallets_screen.dart';
 import 'screens/categories_screen.dart';
 import 'widgets/app_shell.dart';
+import 'screens/signup_screen.dart';
 
 GoRouter buildRouter({
   required AuthSession session,
@@ -28,17 +29,29 @@ GoRouter buildRouter({
     // Signing in or out re-runs the redirect below.
     refreshListenable: session,
     redirect: (context, state) {
-      final atLogin = state.uri.path == '/login';
-      if (!session.isLoggedIn) return atLogin ? null : '/login';
-      return atLogin ? '/wallets' : null;
+      // Pages a visitor without a login may open.
+      const publicPaths = {'/login', '/signup'};
+      final isPublic = publicPaths.contains(state.uri.path);
+      if (!session.isLoggedIn) return isPublic ? null : '/login';
+      return isPublic ? '/wallets' : null;
     },
     routes: [
-      // Outside the shell: no sidebar and no top bar on the login screen.
+      // Outside the shell: no sidebar and no top bar on these screens.
       GoRoute(
         path: '/login',
         pageBuilder: (context, state) => NoTransitionPage(
-          child: LoginScreen(repository: auth, session: session),
+          child: LoginScreen(
+            repository: auth,
+            session: session,
+            // "/login?registered=1" comes from a verified sign-up.
+            showRegistered: state.uri.queryParameters['registered'] == '1',
+          ),
         ),
+      ),
+      GoRoute(
+        path: '/signup',
+        pageBuilder: (context, state) =>
+            NoTransitionPage(child: SignupScreen(repository: auth)),
       ),
       // Everything inside this route shares one sidebar and one top bar.
       ShellRoute(

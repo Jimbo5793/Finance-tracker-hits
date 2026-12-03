@@ -5,16 +5,21 @@ import '../core/colors.dart';
 import '../core/strings.dart';
 import '../data/auth_repository.dart';
 import '../data/auth_session.dart';
+import '../widgets/auth_widgets.dart';
 import '../widgets/form_fields.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthRepository repository;
   final AuthSession session;
 
+  /// True right after a sign-up was verified: shows "Account created".
+  final bool showRegistered;
+
   const LoginScreen({
     super.key,
     required this.repository,
     required this.session,
+    this.showRegistered = false,
   });
 
   @override
@@ -95,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _Logo(),
+                const AuthLogo(),
                 const SizedBox(height: 16),
                 const Text(
                   AppStrings.loginTitle,
@@ -107,6 +112,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 40),
+                if (widget.showRegistered) ...[
+                  const AuthSuccessLine(message: AppStrings.accountCreated),
+                  const SizedBox(height: 24),
+                ],
                 FormFieldBlock(
                   label: AppStrings.fieldEmail,
                   errorText: _emailError,
@@ -144,124 +153,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 if (_formError != null) ...[
                   const SizedBox(height: 20),
-                  _ErrorLine(message: _formError!),
+                  AuthErrorLine(message: _formError!),
                 ],
                 const SizedBox(height: 32),
-                FilledButton(
+                AuthSubmitButton(
+                  label: _loading ? AppStrings.loggingIn : AppStrings.logIn,
                   onPressed: _loading ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.onPrimary,
-                    disabledBackgroundColor: AppColors.buttonDisabled,
-                    disabledForegroundColor: AppColors.buttonDisabledText,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  child: Text(
-                    _loading ? AppStrings.loggingIn : AppStrings.logIn,
-                  ),
                 ),
                 const SizedBox(height: 20),
-                const _RegisterLink(),
+                AuthSwitchLink(
+                  question: AppStrings.noAccount,
+                  action: AppStrings.register,
+                  onTap: () => context.go('/signup'),
+                ),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Stand-in for the wallet picture of the design (no image file for it yet).
-class _Logo extends StatelessWidget {
-  const _Logo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 64,
-        height: 64,
-        decoration: BoxDecoration(
-          color: AppColors.sidebarLogoBackground,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Icon(
-          Icons.account_balance_wallet_outlined,
-          size: 32,
-          color: AppColors.sidebarLogoIcon,
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorLine extends StatelessWidget {
-  final String message;
-  const _ErrorLine({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.errorBannerBackground,
-        border: Border.all(color: AppColors.errorBorder),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline, size: 18, color: AppColors.errorText),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(fontSize: 13, color: AppColors.errorText),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The backend has no registration endpoint yet, so the link only says so.
-class _RegisterLink extends StatelessWidget {
-  const _RegisterLink();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text(
-          AppStrings.noAccount,
-          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-        ),
-        const SizedBox(width: 4),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text(AppStrings.registerComingSoon)),
-            ),
-            child: const Text(
-              AppStrings.register,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

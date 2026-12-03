@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'api_errors.dart';
 
 enum LoginFailure {
   /// 401: the email or the password is wrong.
@@ -20,6 +21,56 @@ class LoginResult {
   final String token;
   final DateTime expiresAt;
   const LoginResult(this.token, this.expiresAt);
+}
+
+enum SignupFailure {
+  /// 400: a field is wrong, see [SignupException.fieldErrors].
+  invalid,
+
+  /// 503: the backend could not send the email. Nothing was saved.
+  emailNotSent,
+
+  /// No connection, a timeout, or any other answer.
+  unavailable,
+}
+
+class SignupException implements Exception {
+  final SignupFailure failure;
+
+  /// For [SignupFailure.invalid]: the backend's messages, keys in lower case.
+  final Map<String, List<String>> fieldErrors;
+  const SignupException(this.failure, {this.fieldErrors = const {}});
+}
+
+enum VerifyFailure {
+  /// 400 with triesLeft > 0.
+  wrongCode,
+
+  /// 400 with triesLeft 0: the backend deleted the sign-up.
+  noTriesLeft,
+
+  /// 400 without triesLeft: the username or email was taken meanwhile.
+  invalid,
+
+  /// 410: the code is older than 10 minutes.
+  expired,
+
+  /// 404: there is no pending sign-up for this email.
+  noPendingSignup,
+
+  /// No connection, a timeout, or any other answer.
+  unavailable,
+}
+
+class VerifyException implements Exception {
+  final VerifyFailure failure;
+  final int triesLeft;
+  final Map<String, List<String>> fieldErrors;
+  const VerifyException(
+    this.failure, {
+    this.triesLeft = 0,
+    this.fieldErrors = const {},
+  });
 }
 
 class AuthRepository {
@@ -70,7 +121,103 @@ class AuthRepository {
       throw const LoginException(LoginFailure.unavailable);
     }
   }
-  
+
+  /// POST /auth/signup. The backend emails a 6-digit code and keeps the sign-up
+  /// pending for 10 minutes. Calling it again with the same values sends a new code
+  /// (there is no resend endpoint).
+  Future<void> signup({
+    required String email,
+    required String username,
+    required String password,
+  }) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('$baseUrl/auth/signup'),
+            headers: const {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'email': email,
+              'username': username,
+              'password': password,
+            }),
+          )
+          .timeout(_timeout);
+    } catch (_) {
+      throw const SignupException(SignupFailure.unavailable);
+    }
+
+    switch (response.statusCode) {
+      case 202:
+        return;
+      case 400:
+        throw SignupException(
+          SignupFailure.invalid,
+          fieldErrors: parseFieldErrors(response.body),
+        );
+      case 503:
+        throw const SignupException(SignupFailure.emailNotSent);
+      default:
+        throw const SignupException(SignupFailure.unavailable);
+    }
+  }
+
+  /// POST /auth/verify. Completes normally when the account was created (201).
+  Future<void> verify({required String email, required String code}) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('$baseUrl/auth/verify'),
+            headers: const {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'email': email, 'code': code}),
+          )
+          .timeout(_timeout);
+    } catch (_) {
+      throw const VerifyException(VerifyFailure.unavailable);
+    }
+
+    switch (response.statusCode) {
+      case 201:
+        return;
+      case 400:
+        final left = _triesLeft(response.body);
+        if (left != null) {
+          throw VerifyException(
+            left > 0 ? VerifyFailure.wrongCode : VerifyFailure.noTriesLeft,
+            triesLeft: left,
+          );
+        }
+        throw VerifyException(
+          VerifyFailure.invalid,
+          fieldErrors: parseFieldErrors(response.body),
+        );
+      case 404:
+        throw const VerifyException(VerifyFailure.noPendingSignup);
+      case 410:
+        throw const VerifyException(VerifyFailure.expired);
+      default:
+        throw const VerifyException(VerifyFailure.unavailable);
+    }
+  }
+
+  /// A wrong code answers 400 with an extra "triesLeft" number.
+  static int? _triesLeft(String body) {
+    try {
+      final json = jsonDecode(body);
+      final value = json is Map ? json['triesLeft'] : null;
+      return value is int ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// POST /auth/logout with the token that is being given up. Best effort: the
   /// caller has already signed out locally, so no connection, or a token the
   /// backend no longer knows, changes nothing for the user.

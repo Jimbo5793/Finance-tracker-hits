@@ -276,6 +276,55 @@ class AppStrings {
   static const recordFormComingSoon = 'The record form is the next task.';
   static const logOutComingSoon = 'Log out comes with the login screen.';
 
+  // Sign up
+  static const signupTitle = 'Create your account';
+  static const fieldUsername = 'Username';
+  static const fieldConfirmPassword = 'Confirm password';
+  static const hintUsername = 'Choose a username';
+  static const hintNewPassword = 'Create a password';
+  static const hintConfirmPassword = 'Re-enter your password';
+  static const helperUsername = '3 to 30 characters, no spaces and no @.';
+  static const registering = 'Registering...';
+  static const haveAccount = 'Already have an account?';
+  static const logInLink = 'Log in';
+  static const errorEmailInvalid = 'Enter a valid email address.';
+  static const errorEmailTooLong = 'Email can be at most 255 characters.';
+  static const errorUsernameRequired = 'Enter a username.';
+  static const errorUsernameLength = 'Use 3 to 30 characters.';
+  static const errorUsernameSpaces = 'Username cannot contain spaces.';
+  static const errorUsernameAt = 'Username cannot contain @.';
+  static const errorNewPasswordRequired = 'Create a password.';
+  static const errorPasswordShort = 'Use at least 8 characters.';
+  static const errorPasswordLong = 'Use 128 characters or fewer.';
+  static const errorPasswordLetters = 'Add at least one digit or symbol.';
+  static const errorConfirmRequired = 'Re-enter your password.';
+  static const errorPasswordsDiffer = 'Passwords do not match.';
+  static const signupEmailNotSent = 'Could not send the email. Try again.';
+
+  // Verification code
+  static const confirmCodeTitle = 'Enter Confirmation Code';
+  static String codeSentTo(String email) =>
+      'Enter the code that we sent to: $email';
+  static const fieldVerificationCode = 'Enter the verification code';
+  static const hintVerificationCode = 'Enter verification code';
+  static const errorCodeRequired = 'Enter the verification code';
+  static const errorCodeInvalid = 'Invalid verification code';
+  static String errorCodeWrong(int left) =>
+      'Invalid verification code. $left ${left == 1 ? 'try' : 'tries'} left.';
+  static const confirm = 'Confirm';
+  static const confirming = 'Confirming...';
+  static const resendCode = 'Resend Code';
+  static String resendCodeIn(int seconds) => 'Resend Code in ${seconds}s';
+  static const resending = 'Sending...';
+  static const codeResent = 'We sent a new code to your email.';
+  static const accountCreated = 'Account created. You can log in now.';
+  static const signupCodeExpired =
+      'The code has expired. Please register again.';
+  static const signupLost =
+      'This sign-up is no longer pending. Please register again.';
+  static const signupTooManyTries =
+      'Too many wrong codes. Please register again.';
+
   // Login
   static const loginTitle = 'Welcome back';
   static const fieldEmail = 'Email';
