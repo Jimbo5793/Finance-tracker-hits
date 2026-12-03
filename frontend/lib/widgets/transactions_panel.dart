@@ -29,6 +29,8 @@ class TransactionsPanel extends StatefulWidget {
 
   /// Wallet names by id, for "Transfer to X" / "Transfer from X".
   final Map<int, String> walletNames;
+  final ValueChanged<Operation>? onEdit;
+  final ValueChanged<Operation>? onDelete;
 
   const TransactionsPanel({
     super.key,
@@ -40,6 +42,8 @@ class TransactionsPanel extends StatefulWidget {
     required this.onRetry,
     required this.walletId,
     this.walletNames = const {},
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
@@ -116,6 +120,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(minHeight: 420),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
@@ -375,7 +380,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Expanded(
             flex: _flexDescription,
@@ -400,6 +405,53 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
         ],
       ),
     );
+  }
+
+  /// Small menu at the click position: Edit (not for transfers) and Delete.
+  Future<void> _openMenu(Operation o, Offset at) async {
+    final canEdit = !o.isTransfer && widget.onEdit != null;
+    final canDelete = widget.onDelete != null;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
+    final local = overlay.globalToLocal(at);
+
+    final action = await showMenu<_RowAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+        local & Size.zero,
+        Offset.zero & overlay.size,
+      ),
+      color: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      items: [
+        if (canEdit)
+          _menuItem(
+            _RowAction.edit,
+            Icons.edit_outlined,
+            AppStrings.menuEdit,
+            AppColors.textPrimary,
+          ),
+        if (canDelete)
+          _menuItem(
+            _RowAction.delete,
+            Icons.delete_outline,
+            AppStrings.menuDelete,
+            AppColors.expense,
+          ),
+      ],
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case _RowAction.edit:
+        widget.onEdit?.call(o);
+      case _RowAction.delete:
+        widget.onDelete?.call(o);
+    }
   }
 
   Widget _row(Operation o, bool compact) {
@@ -429,7 +481,7 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
         color: AppColors.textPrimary,
       ),
     );
-        final comment = o.comment;
+    final comment = o.comment;
     final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -449,6 +501,13 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
       ],
     );
 
+    final mandatory = o.mandatory == true;
+    final canOpen =
+        (!o.isTransfer && widget.onEdit != null) || widget.onDelete != null;
+    final ValueChanged<Offset>? onTap = canOpen
+        ? (at) => _openMenu(o, at)
+        : null;
+
     if (compact) {
       final details = [
         if (o.isTransfer)
@@ -456,79 +515,104 @@ class _TransactionsPanelState extends State<TransactionsPanel> {
         else if (category != null)
           _categoryLabel(o),
         _dateFormat.format(o.date),
+        if (mandatory) AppStrings.mandatoryLabel,
       ].join(' · ');
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          children: [
-            _ArrowBadge(income: o.isIncome, transfer: o.isTransfer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  titleBlock,
-                  const SizedBox(height: 2),
-                  Text(
-                    details,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
+      return _HoverRow(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              _ArrowBadge(income: o.isIncome, transfer: o.isTransfer),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleBlock,
+                    const SizedBox(height: 2),
+                    Text(
+                      details,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            amountText,
-          ],
+              const SizedBox(width: 12),
+              amountText,
+            ],
+          ),
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-      child: Row(
-        children: [
-          Expanded(
-            flex: _flexDescription,
-            child: Row(
-              children: [
-                _ArrowBadge(income: o.isIncome, transfer: o.isTransfer),
-                const SizedBox(width: 14),
-                Expanded(child: titleBlock),
-              ],
-            ),
-          ),
-          Expanded(
-            flex: _flexCategory,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: o.isTransfer
-                  ? const _TransferChip()
-                  : category == null
-                  ? const Text(
-                      '—',
-                      style: TextStyle(color: AppColors.textMuted),
-                    )
-                  : _CategoryChip( category: category, label: _categoryLabel(o), query: _query, ),
-            ),
-          ),
-          Expanded(
-            flex: _flexDate,
-            child: Text(
-              _dateFormat.format(o.date),
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.textSecondary,
+    return _HoverRow(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              flex: _flexDescription,
+              child: Row(
+                children: [
+                  _ArrowBadge(income: o.isIncome, transfer: o.isTransfer),
+                  const SizedBox(width: 14),
+                  Expanded(flex: 3, child: titleBlock),
+                  Expanded(
+                    flex: 2,
+                    child: mandatory
+                        ? Text(
+                            AppStrings.mandatoryLabel.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.8,
+                              color: AppColors.textSecondary,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ),
-          ),
-          Expanded(
-            flex: _flexAmount,
-            child: Align(alignment: Alignment.centerRight, child: amountText),
-          ),
-        ],
+            Expanded(
+              flex: _flexCategory,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: o.isTransfer
+                    ? const _TransferChip()
+                    : category == null
+                    ? const Text(
+                        '—',
+                        style: TextStyle(color: AppColors.textMuted),
+                      )
+                    : _CategoryChip(
+                        category: category,
+                        label: _categoryLabel(o),
+                        query: _query,
+                      ),
+              ),
+            ),
+            Expanded(
+              flex: _flexDate,
+              child: Text(
+                _dateFormat.format(o.date),
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            Expanded(
+              flex: _flexAmount,
+              child: Align(alignment: Alignment.centerRight, child: amountText),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -600,10 +684,14 @@ class _TransferChip extends StatelessWidget {
 }
 
 class _CategoryChip extends StatelessWidget {
-  final Category category; 
-  final String label; 
-  final String query; 
-  const _CategoryChip({ required this.category, required this.label, required this.query, });
+  final Category category;
+  final String label;
+  final String query;
+  const _CategoryChip({
+    required this.category,
+    required this.label,
+    required this.query,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -632,4 +720,56 @@ class _CategoryChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Row background turns green under the mouse. Tapping runs [onTap] with the click position.
+class _HoverRow extends StatefulWidget {
+  final ValueChanged<Offset>? onTap;
+  final Widget child;
+  const _HoverRow({required this.onTap, required this.child});
+
+  @override
+  State<_HoverRow> createState() => _HoverRowState();
+}
+
+class _HoverRowState extends State<_HoverRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = widget.onTap;
+    return MouseRegion(
+      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: onTap == null ? null : (d) => onTap(d.globalPosition),
+        child: Container(
+          color: _hover ? AppColors.menuSelected : null,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+enum _RowAction { edit, delete }
+
+PopupMenuEntry<_RowAction> _menuItem(
+  _RowAction action,
+  IconData icon,
+  String label,
+  Color color,
+) {
+  return PopupMenuItem<_RowAction>(
+    value: action,
+    child: Row(
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(fontSize: 14, color: color)),
+      ],
+    ),
+  );
 }

@@ -16,6 +16,8 @@ import '../widgets/wallet_summary_card.dart';
 import 'record_income_dialog.dart';
 import 'record_expense_dialog.dart';
 import 'record_transfer_dialog.dart';
+import 'delete_operation_dialog.dart';
+import 'operation_details_dialog.dart';
 
 enum _WalletStatus { loading, ready, error, notFound }
 
@@ -111,7 +113,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
     _loadWallet();
     _loadTransactions();
   }
-    Future<void> _recordIncome() async {
+
+  Future<void> _recordIncome() async {
     final wallet = _wallet;
     if (wallet == null) return;
     final recorded = await showRecordIncomeDialog(
@@ -140,6 +143,33 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
     );
     if (recorded == null || !mounted) return;
     // This wallet's balance changed.
+    _loadWallet();
+    _loadTransactions();
+  }
+
+  Future<void> _editOperation(Operation o) async {
+    final wallet = _wallet;
+    if (wallet == null) return;
+    final changed = await showOperationDetailsDialog(
+      context,
+      operation: o,
+      currency: wallet.currency,
+      categories: _categories.values.toList(),
+      operations: widget.operationRepository,
+      startEditing: true,
+    );
+    if (changed != true || !mounted) return;
+    _loadWallet();
+    _loadTransactions();
+  }
+
+  Future<void> _deleteOperation(Operation o) async {
+    final deleted = await showDeleteOperationDialog(
+      context,
+      operation: o,
+      operations: widget.operationRepository,
+    );
+    if (deleted != true || !mounted) return;
     _loadWallet();
     _loadTransactions();
   }
@@ -202,7 +232,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
             onAddIncome: _recordIncome,
             onAddExpense: _recordExpense,
             onTransfer: _recordTransfer,
-            onManageCategories: () => context.go('/wallets/${widget.walletId}/categories'),
+            onManageCategories: () =>
+                context.go('/wallets/${widget.walletId}/categories'),
           ),
           const SizedBox(height: 24),
           TransactionsPanel(
@@ -214,6 +245,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
             onRetry: _loadTransactions,
             walletId: widget.walletId,
             walletNames: _walletNames,
+            onEdit: _editOperation,
+            onDelete: _deleteOperation,
           ),
         ],
       ),

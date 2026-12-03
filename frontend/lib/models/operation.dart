@@ -7,6 +7,7 @@ class Operation {
   final DateTime date;
   final int? categoryId;
   final int? subcategoryId;
+  final bool? mandatory;
   final String? comment;
   final double? taxAmount;
 
@@ -26,6 +27,7 @@ class Operation {
     required this.date,
     this.categoryId,
     this.subcategoryId,
+    this.mandatory,
     this.comment,
     this.taxAmount,
     this.toWalletId,
@@ -46,6 +48,7 @@ class Operation {
     date: DateTime.parse(json['date'] as String), // "yyyy-MM-dd"
     categoryId: (json['categoryId'] as num?)?.toInt(),
     subcategoryId: (json['subcategoryId'] as num?)?.toInt(),
+    mandatory: json['mandatory'] as bool?,
     comment: json['comment'] as String?,
     taxAmount: (json['taxAmount'] as num?)?.toDouble(),
     toWalletId: (json['toWalletId'] as num?)?.toInt(),

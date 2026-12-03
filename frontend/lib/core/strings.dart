@@ -97,8 +97,8 @@ class AppStrings {
   static const hintWallet = 'Select wallet';
   static const hintAmount = 'Enter amount';
   static const hintComment = 'Add a note';
-  static const noCategory = 'No category'; 
-  static const fieldSubcategory = 'Subcategory (optional)'; 
+  static const noCategory = 'No category';
+  static const fieldSubcategory = 'Subcategory (optional)';
   static const noSubcategory = 'No subcategory';
   static const helperAmount =
       'How much you spent. More than 0, up to 2 decimal places.';
@@ -154,8 +154,10 @@ class AppStrings {
   static String transferDoneSame(String amount, String toWallet) =>
       '$amount transferred to $toWallet.';
   static String transferDoneConverted(
-          String sent, String received, String toWallet) =>
-      '$sent transferred to $toWallet. It arrived as $received.';
+    String sent,
+    String received,
+    String toWallet,
+  ) => '$sent transferred to $toWallet. It arrived as $received.';
 
   // Top bar
   static const logOut = 'Log out';
@@ -182,7 +184,7 @@ class AppStrings {
   static const mandatoryLabel = 'Mandatory';
   static const nonMandatoryLabel = 'Non-mandatory';
   static String categoryCreated(String name) => 'Category "$name" added.';
- 
+
   // Manage categories
   static const yourCategories = 'Your Categories';
   static const backToWallet = 'Back to wallet';
@@ -206,7 +208,8 @@ class AppStrings {
       'Create a new subcategory under $parent.';
   static const fieldSubcategoryName = 'Subcategory name';
   static const hintSubcategoryName = 'e.g. Snacks';
-  static const helperSubcategoryName = 'Use a unique name within this category.';
+  static const helperSubcategoryName =
+      'Use a unique name within this category.';
   static const nameAvailable = 'This name is available.';
   static const errorSubcategoryNameEmpty = 'Enter a subcategory name.';
   static String subcategoryNameTaken(String existing, String parent) =>
@@ -243,12 +246,37 @@ class AppStrings {
   static const transferChip = 'Transfer';
   static String transferTo(String wallet) => 'Transfer to $wallet';
   static String transferFrom(String wallet) => 'Transfer from $wallet';
-  
+
+  // Transaction details / edit / delete
+  static const expenseDetails = 'Expense details';
+  static const incomeDetails = 'Income details';
+  static const detailName = 'Name';
+  static const detailComment = 'Comment';
+  static const detailCategory = 'Category';
+  static const detailSubcategory = 'Subcategory';
+  static const detailMandatory = 'Mandatory';
+  static const yes = 'Yes';
+  static const no = 'No';
+  static const saveChanges = 'Save changes';
+  static const markOperationMandatory = 'Mark this expense as mandatory';
+  static const operationUpdated = 'Transaction updated.';
+  static const editTooltip = 'Edit';
+  static const menuEdit = 'Edit';
+  static const menuDelete = 'Delete';
+  static const moreActions = 'More actions';
+  static const deleteTitle = 'Delete transaction?';
+  static String deleteMessage(String title) =>
+      '“$title” will be removed and wallet balances will be recalculated. This cannot be undone.';
+  static const deleteButton = 'Delete';
+  static const deleting = 'Deleting...';
+  static const deleteFailed = 'Could not delete. Try again.';
+  static const operationDeleted = 'Transaction deleted.';
+
   // Temporary, until those tasks are built
   static const recordFormComingSoon = 'The record form is the next task.';
   static const logOutComingSoon = 'Log out comes with the login screen.';
 
-    // Login
+  // Login
   static const loginTitle = 'Welcome back';
   static const fieldEmail = 'Email';
   static const fieldPassword = 'Password';
@@ -262,5 +290,6 @@ class AppStrings {
   static const errorEmailRequired = 'Enter your email.';
   static const errorPasswordRequired = 'Enter your password.';
   static const loginWrongCredentials = 'Incorrect email or password.';
-  static const loginUnavailable = 'Could not reach the server. Please try again.';
+  static const loginUnavailable =
+      'Could not reach the server. Please try again.';
 }
