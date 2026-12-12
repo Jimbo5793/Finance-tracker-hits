@@ -10,4 +10,5 @@ public static class AuditActions
     public const string SubcategoryCreated = "subcategory.created";
     public const string UserCreated = "user.created";
     public const string PrimaryCurrencyChanged = "user.primary_currency_changed";
+    public const string PlanUpdated = "plan.updated";
 }

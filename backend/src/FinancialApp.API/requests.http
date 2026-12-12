@@ -201,3 +201,27 @@ Authorization: Bearer <token>
 ### no data: empty list and total 0; month=abc: 400 naming "month"; no primary currency or no rate: 409
 GET http://localhost:5080/statistics/spending?month=2026-12
 Authorization: Bearer <token>
+
+### the plan of a month (yyyy-MM), in the primary currency; every expense category is listed,
+### "planned": null when no limit is set; a month without a plan: "hasPlan": false
+GET http://localhost:5080/plans/2026-12
+Authorization: Bearer <token>
+
+### set the limit of one expense category (null clears it, 0 is a limit of 0)
+### -100: 400 naming "amount"; another user's category: 404 "Category not found."
+PUT http://localhost:5080/plans/2026-12/limits/12000001
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "amount": 10000
+}
+
+### finish the whole plan of a month; a list that is sent replaces that part of the plan ({} saves a plan without limits)
+PUT http://localhost:5080/plans/2026-12
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "limits": [{ "categoryId": 12000001, "amount": 10000 }, { "categoryId": 12000002, "amount": null }]
+}

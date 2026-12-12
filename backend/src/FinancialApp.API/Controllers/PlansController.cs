@@ -1,0 +1,65 @@
+using FinancialApp.API.Auth;
+using FinancialApp.BLL.Models;
+using FinancialApp.BLL.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+
+namespace FinancialApp.API.Controllers;
+
+/// <summary>
+/// Plans per month ("yyyy-MM"), in the primary currency. A wrong month is a 400 naming "month";
+/// 409 when the user has no primary currency.
+/// </summary>
+[ApiController]
+[Authorize]
+[Route("plans")]
+public class PlansController(IPlanService service) : ControllerBase
+{
+    /// <summary>The plan of a month. A month without a plan answers "hasPlan": false and no amounts.</summary>
+    [HttpGet("{month}")]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> Get(string month, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.GetAsync(userId.Value, month, ct));
+    }
+
+    /// <summary>
+    /// Saves the whole plan of a month (also without any limit), e.g. { "limits": [{ "categoryId": 1, "amount": 10000 }] }.
+    /// A list that is sent replaces that part of the plan. 200 with the plan, 400 naming each wrong field.
+    /// </summary>
+    [HttpPut("{month}")]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> Save(string month, [FromBody, ValidateNever] SavePlanRequest? request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.SaveAsync(userId.Value, month, request ?? new SavePlanRequest(null), ct));
+    }
+
+    /// <summary>
+    /// Sets the limit of one expense category, { "amount": 10000 } (null clears it; 0 is a limit of 0).
+    /// 200 with the plan, 400 naming "amount" or "categoryId", 404 for a category that is not the user's.
+    /// </summary>
+    [HttpPut("{month}/limits/{categoryId:int}")]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> SetLimit(
+        string month, int categoryId, [FromBody, ValidateNever] PlanAmountRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.SetLimitAsync(userId.Value, month, categoryId, request, ct));
+    }
+}

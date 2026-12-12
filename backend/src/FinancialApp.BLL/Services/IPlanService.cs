@@ -1,0 +1,18 @@
+using FinancialApp.BLL.Models;
+
+namespace FinancialApp.BLL.Services;
+
+/// <summary>
+/// Plans of a month. The month is "yyyy-MM"; a wrong month is an error on "month". Every call is refused (409) when the
+/// user has no primary currency, because the planned amounts are in that currency.
+/// </summary>
+public interface IPlanService
+{
+    Task<ServiceResult<PlanDto>> GetAsync(int userId, string? month, CancellationToken ct = default);
+
+    /// <summary>Sets (or with null clears) the limit of one expense category. Another user's category: not found.</summary>
+    Task<ServiceResult<PlanDto>> SetLimitAsync(int userId, string? month, int categoryId, PlanAmountRequest request, CancellationToken ct = default);
+
+    /// <summary>Saves the whole plan, also one without any limit.</summary>
+    Task<ServiceResult<PlanDto>> SaveAsync(int userId, string? month, SavePlanRequest request, CancellationToken ct = default);
+}

@@ -29,6 +29,7 @@ public static class BllServiceExtensions
         services.AddScoped<ISignupService, SignupService>();
         services.AddScoped<IUserSettingsService, UserSettingsService>();
         services.AddScoped<IStatisticsService, StatisticsService>();
+        services.AddScoped<IPlanService, PlanService>();
         return services;
     }
 }
