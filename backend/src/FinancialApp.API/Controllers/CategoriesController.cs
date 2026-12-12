@@ -72,6 +72,23 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         return this.ToActionResult(await service.UpdateAsync(userId.Value, id, request, ct));
     }
 
+    /// <summary>
+    /// Deletes a category without operations and without subcategories (204). It is gone from the list and from the plans.
+    /// Used by operations, or with subcategories: 409 with the reason, and it stays. Another user's category: 404.
+    /// </summary>
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var result = await service.DeleteAsync(userId.Value, id, ct);
+        return result.Status == ResultStatus.Ok ? NoContent() : this.ToActionResult(result);
+    }
+
     [HttpPost("{parentId}/subcategories")]
     [ProducesResponseType<SubcategoryDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

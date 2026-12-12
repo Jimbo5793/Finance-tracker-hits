@@ -28,5 +28,14 @@ public interface ICategoryRepository
     /// </summary>
     Task UpdateWithAuditAsync(Category old, string name, string icon, CancellationToken ct = default);
 
+    /// <summary>How many operations use the category, and how many subcategories it has.</summary>
+    Task<(int Operations, int Subcategories)> CountUsesAsync(int categoryId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes the category (and with it its planned amounts) and writes an audit log entry, in one transaction, but only
+    /// while nothing uses it (checked in the same transaction). False, and nothing changed, when it is used or gone.
+    /// </summary>
+    Task<bool> DeleteWithAuditAsync(Category category, CancellationToken ct = default);
+
     Task CreateSubcategoryWithAuditAsync(Subcategory subcategory, int userId, CancellationToken ct = default);
 }

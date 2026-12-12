@@ -298,3 +298,8 @@ Content-Type: application/json
 {
   "name": "Groceries"
 }
+
+### delete a category without operations and subcategories (204); it is gone from the list and from the plans
+### used by operations or with subcategories: 409 with the count; another user's category: 404
+DELETE http://localhost:5080/categories/12000004
+Authorization: Bearer <token>

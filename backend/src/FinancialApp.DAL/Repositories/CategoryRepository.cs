@@ -103,6 +103,36 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
         await tx.CommitAsync(ct);
     }
 
+    public async Task<(int Operations, int Subcategories)> CountUsesAsync(int categoryId, CancellationToken ct = default) =>
+        (await db.Operations.CountAsync(o => o.CategoryId == categoryId, ct),
+         await db.Subcategories.CountAsync(s => s.ParentId == categoryId, ct));
+
+    public async Task<bool> DeleteWithAuditAsync(Category category, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // Locks the category row, so nothing can start using it between the check and the delete.
+        var locked = await db.Categories.FromSqlInterpolated($"SELECT * FROM categories WHERE id = {category.Id} FOR UPDATE")
+            .AsNoTracking().AnyAsync(ct);
+        if (!locked || await CountUsesAsync(category.Id, ct) != (0, 0))
+            return false;
+
+        // Its plan items go with it (ON DELETE CASCADE).
+        await db.Categories.Where(c => c.Id == category.Id).ExecuteDeleteAsync(ct);
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = category.UserId,
+            Action = AuditActions.CategoryDeleted,
+            EntityType = "category",
+            EntityId = category.Id,
+            Data = JsonSerializer.Serialize(new { category.Name, category.Icon, category.Kind }, JsonSerializerOptions.Web),
+        });
+        await db.SaveChangesAsync(ct);
+
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
     public async Task CreateSubcategoryWithAuditAsync(Subcategory subcategory, int userId, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

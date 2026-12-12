@@ -14,6 +14,12 @@ public interface ICategoryService
     /// </summary>
     Task<ServiceResult<CategoryDto>> UpdateAsync(int userId, int categoryId, UpdateCategoryRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Deletes a category that no operation uses and that has no subcategories; it is gone from the list and from the plans.
+    /// Otherwise refused with the reason (how many operations or subcategories), and it stays. Another user's: not found.
+    /// </summary>
+    Task<ServiceResult<bool>> DeleteAsync(int userId, int categoryId, CancellationToken ct = default);
+
     Task<CreateSubcategoryResult> CreateSubcategoryAsync(
         int userId, int parentId, CreateSubcategoryRequest request, CancellationToken ct = default);
 }

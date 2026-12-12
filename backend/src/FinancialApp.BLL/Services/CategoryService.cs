@@ -98,6 +98,29 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
         return ServiceResult<CategoryDto>.Ok(new CategoryDto(category.Id, name!, icon!, category.Kind));
     }
 
+    public async Task<ServiceResult<bool>> DeleteAsync(int userId, int categoryId, CancellationToken ct = default)
+    {
+        var category = await categories.GetForUserAsync(categoryId, userId, ct);
+        if (category is null)
+            return ServiceResult<bool>.NotFound(NotFoundMessage);
+
+        var uses = await categories.CountUsesAsync(category.Id, ct);
+        if (uses == (0, 0) && await categories.DeleteWithAuditAsync(category, ct))
+            return ServiceResult<bool>.Ok(true);
+
+        // Something started using it in between, or it was deleted by a parallel request.
+        uses = await categories.CountUsesAsync(category.Id, ct);
+        if (uses.Operations > 0)
+            return ServiceResult<bool>.Refused(
+                $"\"{category.Name}\" cannot be deleted because the category has {Count(uses.Operations, "operation")}.");
+        if (uses.Subcategories > 0)
+            return ServiceResult<bool>.Refused(
+                $"\"{category.Name}\" cannot be deleted because the category has {Count(uses.Subcategories, "subcategory", "subcategories")}.");
+        return ServiceResult<bool>.NotFound(NotFoundMessage);
+    }
+
+    private static string Count(int n, string one, string? many = null) => n == 1 ? $"1 {one}" : $"{n} {many ?? one + "s"}";
+
     public async Task<CreateSubcategoryResult> CreateSubcategoryAsync(
         int userId, int parentId, CreateSubcategoryRequest request, CancellationToken ct = default)
     {

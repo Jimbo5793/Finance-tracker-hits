@@ -10,6 +10,7 @@ public static class AuditActions
     public const string OperationDeleted = "operation.deleted";
     public const string CategoryCreated = "category.created";
     public const string CategoryUpdated = "category.updated";
+    public const string CategoryDeleted = "category.deleted";
     public const string SubcategoryCreated = "subcategory.created";
     public const string UserCreated = "user.created";
     public const string PrimaryCurrencyChanged = "user.primary_currency_changed";
