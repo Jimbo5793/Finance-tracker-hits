@@ -65,6 +65,39 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
         return CreateCategoryResult.Created(new CategoryDto(category.Id, category.Name, category.Icon, category.Kind));
     }
 
+    public const string NotFoundMessage = "Category not found.";
+
+    public async Task<ServiceResult<CategoryDto>> UpdateAsync(
+        int userId, int categoryId, UpdateCategoryRequest request, CancellationToken ct = default)
+    {
+        var category = await categories.GetForUserAsync(categoryId, userId, ct);
+        if (category is null)
+            return ServiceResult<CategoryDto>.NotFound(NotFoundMessage);
+
+        var errors = new FieldErrors();
+        var name = ValidateName(request.Name, errors.Add);
+        var icon = request.Icon is null ? category.Icon : ValidateIcon(request.Icon, errors.Add);
+
+        // The same name in another case is a rename of this category, not a clash with another one.
+        if (name is not null && !string.Equals(name, category.Name, StringComparison.OrdinalIgnoreCase)
+            && await categories.NameExistsAsync(userId, category.Kind, name, ct))
+            errors.Add("name", NameTakenMessage(name, category.Kind));
+
+        if (errors.Any)
+            return ServiceResult<CategoryDto>.Invalid(errors.ToDictionary());
+
+        try
+        {
+            await categories.UpdateWithAuditAsync(category, name!, icon!, ct);
+        }
+        catch (CategoryNameTakenException)
+        {
+            return ServiceResult<CategoryDto>.Invalid("name", NameTakenMessage(name!, category.Kind));
+        }
+
+        return ServiceResult<CategoryDto>.Ok(new CategoryDto(category.Id, name!, icon!, category.Kind));
+    }
+
     public async Task<CreateSubcategoryResult> CreateSubcategoryAsync(
         int userId, int parentId, CreateSubcategoryRequest request, CancellationToken ct = default)
     {

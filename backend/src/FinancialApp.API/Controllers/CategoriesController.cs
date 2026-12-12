@@ -55,6 +55,23 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result.Category);
     }
     
+    /// <summary>
+    /// Renames a category, { "name": "Groceries" } (an "icon" can be sent too). Its operations keep their amounts and show
+    /// the new name. 200 with the category, 400 naming "name" (empty, or another category of the same kind has it),
+    /// 404 for a category that is not the user's.
+    /// </summary>
+    [HttpPut("{id:int}")]
+    [ProducesResponseType<CategoryDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CategoryDto>> Update(int id, [FromBody, ValidateNever] UpdateCategoryRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.UpdateAsync(userId.Value, id, request, ct));
+    }
+
     [HttpPost("{parentId}/subcategories")]
     [ProducesResponseType<SubcategoryDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

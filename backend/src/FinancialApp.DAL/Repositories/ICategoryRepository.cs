@@ -22,5 +22,11 @@ public interface ICategoryRepository
     /// Throws <see cref="CategoryNameTakenException"/> if the user already has a category of this kind with this name.
     /// </summary>
     Task CreateWithAuditAsync(Category category, CancellationToken ct = default);
+    /// <summary>
+    /// Saves the new name and icon with an audit log entry holding the old and the new values, in one transaction.
+    /// Throws <see cref="CategoryNameTakenException"/> if the user already has a category of this kind with this name.
+    /// </summary>
+    Task UpdateWithAuditAsync(Category old, string name, string icon, CancellationToken ct = default);
+
     Task CreateSubcategoryWithAuditAsync(Subcategory subcategory, int userId, CancellationToken ct = default);
 }

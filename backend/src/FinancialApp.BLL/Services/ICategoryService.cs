@@ -8,6 +8,12 @@ public interface ICategoryService
 
     Task<CreateCategoryResult> CreateAsync(int userId, CreateCategoryRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Renames a category (its operations keep their amounts and show the new name). An empty name, or the name of another
+    /// category of the same kind of this user, is an error on "name". Another user's category: not found.
+    /// </summary>
+    Task<ServiceResult<CategoryDto>> UpdateAsync(int userId, int categoryId, UpdateCategoryRequest request, CancellationToken ct = default);
+
     Task<CreateSubcategoryResult> CreateSubcategoryAsync(
         int userId, int parentId, CreateSubcategoryRequest request, CancellationToken ct = default);
 }

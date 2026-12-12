@@ -67,6 +67,42 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
         await tx.CommitAsync(ct);
     }
 
+    public async Task UpdateWithAuditAsync(Category old, string name, string icon, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var row = await db.Categories.SingleAsync(c => c.Id == old.Id, ct);
+        row.Name = name;
+        row.Icon = icon;
+
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = old.UserId,
+            Action = AuditActions.CategoryUpdated,
+            EntityType = "category",
+            EntityId = old.Id,
+            Data = JsonSerializer.Serialize(new
+            {
+                Old = new { old.Name, old.Icon },
+                New = new { Name = name, Icon = icon },
+            }, JsonSerializerOptions.Web),
+        });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+                                          {
+                                              SqlState: PostgresErrorCodes.UniqueViolation,
+                                              ConstraintName: "ux_categories_user_kind_name"
+                                          })
+        {
+            throw new CategoryNameTakenException(name, old.Kind, e);
+        }
+
+        await tx.CommitAsync(ct);
+    }
+
     public async Task CreateSubcategoryWithAuditAsync(Subcategory subcategory, int userId, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
