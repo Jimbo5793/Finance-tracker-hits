@@ -9,7 +9,7 @@ namespace FinancialApp.API.Controllers;
 [ApiController]
 [Authorize]
 [Route("statistics")]
-public class StatisticsController(IStatisticsService service, TimeProvider time) : ControllerBase
+public class StatisticsController(IStatisticsService service, IMonthRule months) : ControllerBase
 {
     /// <summary>
     /// The expenses of a month (?month=yyyy-MM, default: the current month) by category and subcategory, with the
@@ -54,7 +54,7 @@ public class StatisticsController(IStatisticsService service, TimeProvider time)
     {
         if (value is null)
         {
-            firstDay = Months.FirstDay(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime));
+            firstDay = months.CurrentMonth;
             return true;
         }
         return Months.TryParse(value, out firstDay);

@@ -24,6 +24,7 @@ public static class BllServiceExtensions
         services.AddHttpClient<IRateProvider, ExchangeRateApiProvider>()
             .RedactLoggedHeaders(["Authorization"]);
         services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IMonthRule, MonthRule>();
         services.AddScoped<IRateJob, RateJob>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ISignupService, SignupService>();

@@ -8,7 +8,7 @@ public class ExchangeRateService(
     ICurrencyConverter converter,
     ICurrencyRepository currencies,
     IExchangeRateRepository rates,
-    TimeProvider time) : IExchangeRateService
+    IMonthRule months) : IExchangeRateService
 {
     public const int DefaultHistoryDays = 30;
     /// <summary>The rule: a longer range is an error (it is not cut), so the answer never holds less than was asked for.</summary>
@@ -35,8 +35,8 @@ public class ExchangeRateService(
         if (errors.Count > 0)
             return ConversionPreviewResult.Invalid(ToArrays(errors));
 
-        // Today's rates (UTC), or the newest day before it on which both currencies have one.
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Today's rates, or the newest day before it on which both currencies have one.
+        var today = months.Today;
         var result = await converter.ConvertAsync(value, fromCode!, toCode!, today, ct);
 
         if (!result.Succeeded)
@@ -70,7 +70,7 @@ public class ExchangeRateService(
         if (fromCode is not null && fromCode == toCode)
             errors.Add("to", "\"from\" and \"to\" must be different currencies.");
 
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = months.Today;
         var endDate = ValidateDate(end, "end", errors) ?? today;
         var startDate = ValidateDate(start, "start", errors) ?? endDate.AddDays(1 - DefaultHistoryDays);
 

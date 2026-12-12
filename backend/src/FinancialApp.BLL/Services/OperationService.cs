@@ -10,7 +10,8 @@ public class OperationService(
     IOperationRepository operations,
     IWalletRepository wallets,
     ICategoryRepository categories,
-    ICurrencyConverter converter) : IOperationService
+    ICurrencyConverter converter,
+    IMonthRule months) : IOperationService
 {
     public const string DateFormat = "yyyy-MM-dd";
     public const int DefaultLimit = 100;
@@ -45,7 +46,7 @@ public class OperationService(
             return UpdateOperationResult.NotEditable(TransferMessage);
 
         var oldDate = DateOnly.FromDateTime(old.OccurredAt);
-        if (!IsInMonth(oldDate, DateOnly.FromDateTime(DateTime.UtcNow)))
+        if (months.IsClosed(oldDate))
             return UpdateOperationResult.NotEditable(PreviousMonthMessage);
 
         // Same rules as POST, except that a missing type or date keeps the operation's own value.
@@ -68,7 +69,7 @@ public class OperationService(
         if (operation is null)
             return DeleteOperationResult.NotFound();
 
-        if (!IsInMonth(DateOnly.FromDateTime(operation.OccurredAt), DateOnly.FromDateTime(DateTime.UtcNow)))
+        if (months.IsClosed(DateOnly.FromDateTime(operation.OccurredAt)))
             return DeleteOperationResult.NotDeletable(PreviousMonthMessage);
 
         // Balances are calculated from the operations, so both wallets of a transfer are right again at once.
@@ -95,7 +96,7 @@ public class OperationService(
             list.Add(message);
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = months.Today;
 
         var walletId = ValidateWalletId(request.WalletId, "walletId", "Wallet", Fail);
         var type = ValidateType(request.Type, defaultType, Fail);
@@ -142,7 +143,7 @@ public class OperationService(
             list.Add(message);
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = months.Today;
 
         var walletId = ValidateWalletId(request.WalletId, "walletId", "Source wallet", Fail);
         var toWalletId = ValidateWalletId(request.ToWalletId, "toWalletId", "Destination wallet", Fail);
@@ -364,7 +365,7 @@ public class OperationService(
         return amount;
     }
 
-    private static DateOnly ValidateDate(string? value, DateOnly today, DateOnly whenEmpty, Action<string, string> fail)
+    private DateOnly ValidateDate(string? value, DateOnly today, DateOnly whenEmpty, Action<string, string> fail)
     {
         if (string.IsNullOrWhiteSpace(value))
             return whenEmpty;
@@ -377,15 +378,12 @@ public class OperationService(
 
         var firstDay = new DateOnly(today.Year, today.Month, 1);
         var lastDay = firstDay.AddMonths(1).AddDays(-1);
-        if (!IsInMonth(date, today))
+        if (!months.IsCurrent(date))
             fail("date", $"Date must be in the current month ({firstDay.ToString(DateFormat, CultureInfo.InvariantCulture)} " +
                          $"to {lastDay.ToString(DateFormat, CultureInfo.InvariantCulture)}).");
 
         return date;
     }
-
-    private static bool IsInMonth(DateOnly date, DateOnly today) =>
-        date.Year == today.Year && date.Month == today.Month;
 
     private static int? ValidateOptionalId(JsonElement? value, string field, string label, Action<string, string> fail)
     {

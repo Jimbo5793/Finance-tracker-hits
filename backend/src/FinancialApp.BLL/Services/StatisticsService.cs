@@ -8,7 +8,7 @@ public class StatisticsService(
     IOperationRepository operations,
     IUserRepository users,
     IExchangeRateRepository rates,
-    TimeProvider time) : IStatisticsService
+    IMonthRule months) : IStatisticsService
 {
     public const string NoCategoryName = "No category";
 
@@ -19,9 +19,10 @@ public class StatisticsService(
             return ServiceResult<MonthFigures>.Refused(UserSettingsService.NoPrimaryCurrencyMessage);
 
         month = Months.FirstDay(month);
+
         var list = await operations.GetIncomesAndExpensesAsync(userId, month, month.AddMonths(1), ct);
 
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = months.Today;
         var upTo = list.Count == 0 ? today : new[] { today, list.Max(o => o.Date) }.Max();
         var table = await RateTable.LoadAsync(rates, list.Select(o => o.Currency).Append(primary), upTo, ct);
 

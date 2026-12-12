@@ -9,7 +9,8 @@ public class PlanService(
     IPlanRepository plans,
     ICategoryRepository categories,
     IUserRepository users,
-    IStatisticsService statistics) : IPlanService
+    IStatisticsService statistics,
+    IMonthRule months) : IPlanService
 {
     public const string CategoryNotFoundMessage = "Category not found.";
 
@@ -193,7 +194,7 @@ public class PlanService(
             warning = $"The planned spending is {Money.Format(plannedSpending - available)} {currency} above what is available " +
                       $"({Money.Format(available)} {currency}).";
 
-        return new PlanDto(Months.ToText(month), currency, plan is not null, expenses, income, expectedIncome, target,
+        return new PlanDto(Months.ToText(month), currency, months.IsClosed(month), plan is not null, expenses, income, expectedIncome, target,
             available, plannedSpending, warning, f?.TotalExpenses, f?.TotalIncome, f?.TotalIncome - f?.TotalExpenses,
             f is null ? figures.Message : null);
     }

@@ -2,6 +2,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using FinancialApp.DAL.Repositories;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Time.Testing;
 using FinancialApp.DB.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +16,23 @@ public static class TestData
 {
     public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
     public static string ThisMonth => Today.ToString("yyyy-MM");
+
+    /// <summary>The same app and database, but with the clock at <paramref name="now"/> (it only moves when advanced).</summary>
+    public static (WebApplicationFactory<Program> App, FakeTimeProvider Clock) WithClock(this ApiFactory api, DateTimeOffset now)
+    {
+        var clock = new FakeTimeProvider(now);
+        var app = api.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(clock)));
+        return (app, clock);
+    }
+
+    public static Task<HttpResponseMessage> SendAsync(this WebApplicationFactory<Program> app, HttpMethod method, int? userId,
+        string url, string? json = null)
+    {
+        var request = new HttpRequestMessage(method, url);
+        if (json is not null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        if (userId is not null) request.Headers.Add(TestAuthHandler.UserHeader, userId.ToString());
+        return app.CreateClient().SendAsync(request);
+    }
 
     public static Task<HttpResponseMessage> SendAsync(this ApiFactory api, HttpMethod method, int? userId, string url, string? json = null)
     {

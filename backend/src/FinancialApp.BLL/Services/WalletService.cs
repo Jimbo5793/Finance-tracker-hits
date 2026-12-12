@@ -11,7 +11,7 @@ public class WalletService(
     IWalletBalanceCalculator balances,
     IUserRepository users,
     IExchangeRateRepository rates,
-    TimeProvider time) : IWalletService
+    IMonthRule months) : IWalletService
 {
     public const int MaxNameLength = 50;
 
@@ -37,7 +37,7 @@ public class WalletService(
         var list = await wallets.GetByUserAsync(userId, ct);
         var balanceById = await balances.GetBalancesAsync(list, ct);
 
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = months.Today;
         var table = await RateTable.LoadAsync(rates, list.Select(w => w.CurrencyCode).Append(primary), today, ct);
 
         // A wallet whose currency has no rate is named even with a balance of 0, so the user knows why.

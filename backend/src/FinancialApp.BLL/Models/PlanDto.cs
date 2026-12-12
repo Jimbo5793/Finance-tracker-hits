@@ -3,7 +3,7 @@ namespace FinancialApp.BLL.Models;
 /// <summary>
 /// The plan of a month against what was spent, in the primary currency. Every expense category of the user is listed;
 /// <see cref="PlanExpenseDto.Planned"/> is null when no limit is set (which is not the same as 0).
-/// <see cref="HasPlan"/> is false when the month has no plan yet. Incomes and transfers are never in "spent".
+/// <see cref="HasPlan"/> is false when the month has no plan yet. <see cref="Closed"/> is true for a month before the current one. Incomes and transfers are never in "spent".
 /// Every income category is listed in <see cref="Income"/> with its expected income (null when not set), and
 /// <see cref="ExpectedIncome"/> is the total of the expected incomes that are set.
 /// <see cref="SavingsTarget"/> is null when not set; <see cref="AvailableToSpend"/> is the expected income minus the target.
@@ -16,6 +16,7 @@ namespace FinancialApp.BLL.Models;
 public record PlanDto(
     string Month,
     string Currency,
+    bool Closed,
     bool HasPlan,
     IReadOnlyList<PlanExpenseDto> Expenses,
     IReadOnlyList<PlanIncomeDto> Income,
