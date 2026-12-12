@@ -193,5 +193,6 @@ Content-Type: application/json
 
 ### total balance of all wallets in the primary currency, with today's rates (or the newest saved day)
 ### no wallets: 0; no primary currency: 409
+### a wallet whose currency has no rate: "total": null, and "notConverted" names the wallet
 GET http://localhost:5080/wallets/total
 Authorization: Bearer <token>

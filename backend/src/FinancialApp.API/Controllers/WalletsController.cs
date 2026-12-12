@@ -25,7 +25,8 @@ public class WalletsController(IWalletService service) : ControllerBase
 
     /// <summary>
     /// The total balance of all the user's wallets in their primary currency, with today's rates (or the newest
-    /// saved before today). No wallets: 0. 409 when no primary currency is chosen, or a wallet has no rate.
+    /// saved before today). No wallets: 0. 409 when no primary currency is chosen. When a wallet's currency has no
+    /// rate, "total" is null and "notConverted" names those wallets (never a total that leaves a wallet out).
     /// </summary>
     [HttpGet("total")]
     [ProducesResponseType<WalletTotalDto>(StatusCodes.Status200OK)]

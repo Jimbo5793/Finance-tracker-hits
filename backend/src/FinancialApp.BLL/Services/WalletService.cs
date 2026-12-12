@@ -40,17 +40,24 @@ public class WalletService(
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         var table = await RateTable.LoadAsync(rates, list.Select(w => w.CurrencyCode).Append(primary), today, ct);
 
-        // One conversion per currency, so the total does not depend on how the money is split over wallets.
-        var total = 0m;
-        foreach (var group in list.GroupBy(w => w.CurrencyCode))
+        // A wallet whose currency has no rate is named even with a balance of 0, so the user knows why.
+        var notConverted = list
+            .Where(w => !table.CanConvert(w.CurrencyCode, primary, today))
+            .Select(w => new NotConvertedWalletDto(w.Id, w.Name, w.CurrencyCode))
+            .ToList();
+        if (notConverted.Count > 0)
         {
-            var converted = table.Convert(group.Sum(w => balanceById[w.Id]), group.Key, primary, today);
-            if (converted is null)
-                return ServiceResult<WalletTotalDto>.Refused($"There is no exchange rate for {group.Key}, so the total cannot be shown in {primary}.");
-            total += converted.Value;
+            var names = string.Join(", ", notConverted.Select(w => $"\"{w.Name}\" ({w.Currency})"));
+            return ServiceResult<WalletTotalDto>.Ok(new WalletTotalDto(primary, null, notConverted,
+                $"There is no exchange rate to convert {names} to {primary}, so there is no total."));
         }
 
-        return ServiceResult<WalletTotalDto>.Ok(new WalletTotalDto(primary, total));
+        // One conversion per currency, so the total does not depend on how the money is split over wallets.
+        var total = list
+            .GroupBy(w => w.CurrencyCode)
+            .Sum(g => table.Convert(g.Sum(w => balanceById[w.Id]), g.Key, primary, today)!.Value);
+
+        return ServiceResult<WalletTotalDto>.Ok(new WalletTotalDto(primary, total, [], null));
     }
 
     public async Task<CreateWalletResult> CreateAsync(int userId, CreateWalletRequest request, CancellationToken ct = default)
