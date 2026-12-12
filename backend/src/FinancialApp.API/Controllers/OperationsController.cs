@@ -101,8 +101,9 @@ public class OperationsController(IOperationService service) : ControllerBase
     /// <summary>
     /// Changes an income or expense of the current month. The body is the same as for POST; a missing type or
     /// date keeps the operation's own value. 200 with the changed operation, 400 naming each wrong field,
-    /// 404 if the operation (or the new wallet) is not the user's, 409 for a transfer or an operation of a
-    /// previous month. Nothing is changed unless the answer is 200.
+    /// 404 if the operation (or the new wallet) is not the user's, 409 for a transfer or an operation of a closed
+    /// (previous) month. A new date in a closed month is a 400 on "date" saying the month is closed.
+    /// Nothing is changed unless the answer is 200.
     /// </summary>
     [HttpPut("{id:int}")]
     [ProducesResponseType<OperationDto>(StatusCodes.Status200OK)]

@@ -21,6 +21,8 @@ public class OperationService(
 
     public const string PreviousMonthMessage = "Operations of previous months cannot be changed.";
     public const string TransferMessage = "Transfers cannot be edited.";
+    public const string MoveIntoClosedMonthMessage =
+        "Operations cannot be moved into a closed month. Months before the current month are closed.";
 
     public async Task<CreateOperationResult> CreateAsync(int userId, CreateOperationRequest request, CancellationToken ct = default)
     {
@@ -45,9 +47,14 @@ public class OperationService(
         if (old.Type == OperationTypes.Transfer)
             return UpdateOperationResult.NotEditable(TransferMessage);
 
+        // The closed-month rule (IMonthRule): nothing moves out of a closed month, and nothing moves into one.
         var oldDate = DateOnly.FromDateTime(old.OccurredAt);
         if (months.IsClosed(oldDate))
             return UpdateOperationResult.NotEditable(PreviousMonthMessage);
+        // A refusal that still names the field, as PUT has answered a date of a previous month since T3FIN-152.
+        if (DateOnly.TryParseExact(request.Date?.Trim(), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var newDate)
+            && months.IsClosed(newDate))
+            return UpdateOperationResult.Invalid(new Dictionary<string, string[]> { ["date"] = [MoveIntoClosedMonthMessage] });
 
         // Same rules as POST, except that a missing type or date keeps the operation's own value.
         var (operation, errors) = await ValidateAsync(userId, request, old.Type, oldDate, ct);
