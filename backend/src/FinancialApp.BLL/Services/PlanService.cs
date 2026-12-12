@@ -8,7 +8,8 @@ namespace FinancialApp.BLL.Services;
 public class PlanService(
     IPlanRepository plans,
     ICategoryRepository categories,
-    IUserRepository users) : IPlanService
+    IUserRepository users,
+    IStatisticsService statistics) : IPlanService
 {
     public const string CategoryNotFoundMessage = "Category not found.";
 
@@ -86,11 +87,23 @@ public class PlanService(
         var planned = plan?.Items.ToDictionary(i => i.CategoryId, i => i.Amount) ?? [];
         var expenseCategories = await categories.GetByUserAsync(userId, CategoryKinds.Expense, ct);
 
+        // The plan is still shown when the spending cannot be converted; only "spent" is missing then.
+        var figures = await statistics.GetMonthFiguresAsync(userId, month, ct);
+        var f = figures.Value;
+
         var expenses = expenseCategories
-            .Select(c => new PlanExpenseDto(c.Id, c.Name, c.Icon, planned.GetValueOrDefault(c.Id)))
+            .Select(c => Expense(c, planned.GetValueOrDefault(c.Id), f?.SpentIn(c.Id)))
             .ToList();
 
-        return new PlanDto(Months.ToText(month), currency, plan is not null, expenses);
+        return new PlanDto(Months.ToText(month), currency, plan is not null, expenses, f is null ? figures.Message : null);
+    }
+
+    private static PlanExpenseDto Expense(Category c, decimal? planned, decimal? spent)
+    {
+        decimal? difference = planned - spent;
+        return new PlanExpenseDto(c.Id, c.Name, c.Icon, planned, spent, difference,
+            difference is null ? null : Math.Max(difference.Value, 0),
+            difference is null ? null : Math.Max(-difference.Value, 0));
     }
 
     /// <summary>

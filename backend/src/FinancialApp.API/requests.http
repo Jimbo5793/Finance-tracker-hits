@@ -202,8 +202,9 @@ Authorization: Bearer <token>
 GET http://localhost:5080/statistics/spending?month=2026-12
 Authorization: Bearer <token>
 
-### the plan of a month (yyyy-MM), in the primary currency; every expense category is listed,
-### "planned": null when no limit is set; a month without a plan: "hasPlan": false
+### the plan of a month (yyyy-MM), in the primary currency; every expense category is listed with
+### "planned" (null when no limit is set), "spent", "difference" (planned - spent), "left" and "over"
+### a month without a plan: "hasPlan": false; incomes and transfers are never in "spent"
 GET http://localhost:5080/plans/2026-12
 Authorization: Bearer <token>
 
