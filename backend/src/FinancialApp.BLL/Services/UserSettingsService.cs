@@ -6,6 +6,7 @@ namespace FinancialApp.BLL.Services;
 public class UserSettingsService(IUserRepository users, ICurrencyRepository currencies) : IUserSettingsService
 {
     public const string Field = "primaryCurrency";
+    public const string NoPrimaryCurrencyMessage = "Choose a primary currency first (PUT /users/me/primary-currency).";
 
     public async Task<PrimaryCurrencyDto> GetPrimaryCurrencyAsync(int userId, CancellationToken ct = default) =>
         new(await users.GetPrimaryCurrencyAsync(userId, ct));

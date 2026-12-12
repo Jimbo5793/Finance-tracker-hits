@@ -8,7 +8,10 @@ namespace FinancialApp.BLL.Services;
 public class WalletService(
     IWalletRepository wallets,
     ICurrencyRepository currencies,
-    IWalletBalanceCalculator balances) : IWalletService
+    IWalletBalanceCalculator balances,
+    IUserRepository users,
+    IExchangeRateRepository rates,
+    TimeProvider time) : IWalletService
 {
     public const int MaxNameLength = 50;
 
@@ -23,6 +26,31 @@ public class WalletService(
         return list
             .Select(w => new WalletDto(w.Id, w.Name, w.Type, w.CurrencyCode, balanceById[w.Id]))
             .ToList();
+    }
+
+    public async Task<ServiceResult<WalletTotalDto>> GetTotalAsync(int userId, CancellationToken ct = default)
+    {
+        var primary = await users.GetPrimaryCurrencyAsync(userId, ct);
+        if (primary is null)
+            return ServiceResult<WalletTotalDto>.Refused(UserSettingsService.NoPrimaryCurrencyMessage);
+
+        var list = await wallets.GetByUserAsync(userId, ct);
+        var balanceById = await balances.GetBalancesAsync(list, ct);
+
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var table = await RateTable.LoadAsync(rates, list.Select(w => w.CurrencyCode).Append(primary), today, ct);
+
+        // One conversion per currency, so the total does not depend on how the money is split over wallets.
+        var total = 0m;
+        foreach (var group in list.GroupBy(w => w.CurrencyCode))
+        {
+            var converted = table.Convert(group.Sum(w => balanceById[w.Id]), group.Key, primary, today);
+            if (converted is null)
+                return ServiceResult<WalletTotalDto>.Refused($"There is no exchange rate for {group.Key}, so the total cannot be shown in {primary}.");
+            total += converted.Value;
+        }
+
+        return ServiceResult<WalletTotalDto>.Ok(new WalletTotalDto(primary, total));
     }
 
     public async Task<CreateWalletResult> CreateAsync(int userId, CreateWalletRequest request, CancellationToken ct = default)

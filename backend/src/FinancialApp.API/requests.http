@@ -190,3 +190,8 @@ Content-Type: application/json
 {
   "primaryCurrency": "RUB"
 }
+
+### total balance of all wallets in the primary currency, with today's rates (or the newest saved day)
+### no wallets: 0; no primary currency: 409
+GET http://localhost:5080/wallets/total
+Authorization: Bearer <token>

@@ -43,6 +43,15 @@ public class ExchangeRateRepository(AppDbContext db) : IExchangeRateRepository
         return new RateLookup(day, rates, []);
     }
 
+    public async Task<IReadOnlyList<ExchangeRate>> GetHistoryAsync(
+        IReadOnlyCollection<string> currencies, DateOnly? start, DateOnly end, CancellationToken ct = default)
+    {
+        var wanted = currencies.Select(c => c.Trim().ToUpperInvariant()).Distinct().ToArray();
+        return await db.ExchangeRates.AsNoTracking()
+            .Where(r => wanted.Contains(r.CurrencyCode) && r.RateDate <= end && (start == null || r.RateDate >= start))
+            .ToListAsync(ct);
+    }
+
     public async Task SaveRatesAsync(
         DateOnly date, IReadOnlyDictionary<string, decimal> rates, CancellationToken ct = default)
     {

@@ -24,6 +24,21 @@ public class WalletsController(IWalletService service) : ControllerBase
     }
 
     /// <summary>
+    /// The total balance of all the user's wallets in their primary currency, with today's rates (or the newest
+    /// saved before today). No wallets: 0. 409 when no primary currency is chosen, or a wallet has no rate.
+    /// </summary>
+    [HttpGet("total")]
+    [ProducesResponseType<WalletTotalDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<WalletTotalDto>> GetTotal(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.GetTotalAsync(userId.Value, ct));
+    }
+
+    /// <summary>
     /// Creates a wallet for the logged-in user. 201 with the new wallet,
     /// or 400 with an "errors" object naming each wrong field. Nothing is saved on 400.
     /// </summary>
