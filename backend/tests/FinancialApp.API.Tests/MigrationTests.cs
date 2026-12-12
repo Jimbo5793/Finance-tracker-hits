@@ -48,6 +48,45 @@ public class MigrationTests : IAsyncLifetime
         Assert.Equal((18, 2, true), (precision, scale, nullable));
     }
 
+    // --- T3FIN-201: savings target on the plan ------------------------------------------------------------
+
+    [Fact]
+    public async Task AddPlanSavingsTarget_OnADatabaseWithPlans_TheColumnExists_RollBack_AndRunAgain()
+    {
+        await using var db = Context();
+        await MigrateToAsync(db, "CreatePlans");
+        Assert.True(await TableExistsAsync("plans"));
+        Assert.False(await ColumnExistsAsync("plans", "savings_target"));
+
+        await db.Database.MigrateAsync();
+        Assert.True(await ColumnExistsAsync("plans", "savings_target"));
+        Assert.Equal((18, 2, true), await ColumnAsync("plans", "savings_target"));
+
+        await MigrateToAsync(db, "CreatePlans");
+        Assert.False(await ColumnExistsAsync("plans", "savings_target"));
+
+        await db.Database.MigrateAsync();
+        Assert.True(await ColumnExistsAsync("plans", "savings_target"));
+    }
+
+    [Fact]
+    public async Task SavingsTarget_CannotBeNegative()
+    {
+        await using var db = Context();
+        await db.Database.MigrateAsync();
+        var userId = await ScalarAsync<int>("INSERT INTO users (email) VALUES ('a@test.local') RETURNING id");
+
+        await ScalarAsync<int>($"INSERT INTO plans (user_id, month, savings_target) VALUES ({userId}, '2026-12-01', 0) RETURNING id");
+        var e = await Assert.ThrowsAsync<PostgresException>(() =>
+            ScalarAsync<int>($"INSERT INTO plans (user_id, month, savings_target) VALUES ({userId}, '2027-01-01', -0.01) RETURNING id"));
+
+        Assert.Equal("ck_plans_savings_target", e.ConstraintName);
+    }
+
+    private async Task<bool> ColumnExistsAsync(string table, string column) =>
+        await ScalarAsync<long>(
+            $"SELECT count(*) FROM information_schema.columns WHERE table_name = '{table}' AND column_name = '{column}'") == 1;
+
     private AppDbContext Context() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_db.GetConnectionString()).Options);
 

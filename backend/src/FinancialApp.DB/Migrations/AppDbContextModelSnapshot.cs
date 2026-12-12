@@ -509,6 +509,10 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("date")
                         .HasColumnName("month");
 
+                    b.Property<decimal?>("SavingsTarget")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("savings_target");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamptz")
@@ -530,6 +534,8 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_plans_id_range", "id BETWEEN 19000001 AND 19999999");
 
                             t.HasCheckConstraint("ck_plans_month_first_day", "EXTRACT(DAY FROM month) = 1");
+
+                            t.HasCheckConstraint("ck_plans_savings_target", "savings_target >= 0");
                         });
                 });
 

@@ -7,6 +7,8 @@ public class Plan
     public int UserId { get; set; }
     /// <summary>The first day of the month.</summary>
     public DateOnly Month { get; set; }
+    /// <summary>How much the user wants to save this month. Null means "not set".</summary>
+    public decimal? SavingsTarget { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
