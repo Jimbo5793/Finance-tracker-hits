@@ -160,6 +160,25 @@ public class WalletService(
         return ServiceResult<WalletDto>.Ok(new WalletDto(wallet.Id, wallet.Name, wallet.Type, wallet.CurrencyCode, balanceById[wallet.Id]));
     }
 
+    public async Task<ServiceResult<bool>> DeleteAsync(int userId, int walletId, CancellationToken ct = default)
+    {
+        var wallet = await wallets.GetForUserAsync(walletId, userId, ct);
+        if (wallet is null)
+            return ServiceResult<bool>.NotFound(NotFoundMessage);
+
+        var count = await wallets.CountOperationsAsync(wallet.Id, ct);
+        if (count == 0 && await wallets.DeleteWithAuditAsync(wallet, ct))
+            return ServiceResult<bool>.Ok(true);
+
+        // An operation was added in between, or the wallet was deleted by a parallel request.
+        count = await wallets.CountOperationsAsync(wallet.Id, ct);
+        if (count == 0)
+            return ServiceResult<bool>.NotFound(NotFoundMessage);
+
+        return ServiceResult<bool>.Refused(
+            $"\"{wallet.Name}\" cannot be deleted because the wallet has {Operations(count)}. Delete or move them first.");
+    }
+
     private static string Operations(int count) => count == 1 ? "1 operation" : $"{count} operations";
 
     private static string? ValidateType(string? value, Action<string, string> fail)

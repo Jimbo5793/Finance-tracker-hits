@@ -246,3 +246,7 @@ Content-Type: application/json
 {
   "name": "Main card"
 }
+
+### delete a wallet without operations (204); with operations (also received transfers): 409 with how many
+DELETE http://localhost:5080/wallets/11000002
+Authorization: Bearer <token>

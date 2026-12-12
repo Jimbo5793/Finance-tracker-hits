@@ -26,6 +26,12 @@ public interface IWalletRepository
     Task UpdateWithAuditAsync(Wallet old, string name, string currency, CancellationToken ct = default);
 
     /// <summary>
+    /// Deletes the wallet and writes an audit log entry with its values, in one transaction, but only while it has
+    /// no operations (checked in the same transaction). False, and nothing changed, when it has operations or is gone.
+    /// </summary>
+    Task<bool> DeleteWithAuditAsync(Wallet wallet, CancellationToken ct = default);
+
+    /// <summary>
     /// Saves the wallet and its audit log entry in one transaction: either both are saved or neither.
     /// Throws <see cref="WalletNameTakenException"/> if the name is already used by this user.
     /// </summary>

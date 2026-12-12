@@ -69,6 +69,37 @@ public class WalletRepository(AppDbContext db) : IWalletRepository
         await tx.CommitAsync(ct);
     }
 
+    public async Task<bool> DeleteWithAuditAsync(Wallet wallet, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // Locks the wallet row, so an operation cannot be added to it between the check and the delete.
+        var locked = await db.Wallets.FromSqlInterpolated($"SELECT * FROM wallets WHERE id = {wallet.Id} FOR UPDATE")
+            .AsNoTracking().AnyAsync(ct);
+        if (!locked || await CountOperationsAsync(wallet.Id, ct) > 0)
+            return false;
+
+        await db.Wallets.Where(w => w.Id == wallet.Id).ExecuteDeleteAsync(ct);
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = wallet.UserId,
+            Action = AuditActions.WalletDeleted,
+            EntityType = "wallet",
+            EntityId = wallet.Id,
+            Data = JsonSerializer.Serialize(new
+            {
+                wallet.Name,
+                wallet.Type,
+                Currency = wallet.CurrencyCode,
+                wallet.StartingBalance,
+            }, JsonSerializerOptions.Web),
+        });
+        await db.SaveChangesAsync(ct);
+
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
     public async Task CreateWithAuditAsync(Wallet wallet, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

@@ -58,6 +58,23 @@ public class WalletsController(IWalletService service) : ControllerBase
     }
 
     /// <summary>
+    /// Deletes a wallet without operations (204); it is gone from the list and from the total. A wallet with operations
+    /// (transfers it received count too): 409 with how many, and it stays. Another user's wallet: 404.
+    /// </summary>
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var result = await service.DeleteAsync(userId.Value, id, ct);
+        return result.Status == ResultStatus.Ok ? NoContent() : this.ToActionResult(result);
+    }
+
+    /// <summary>
     /// Creates a wallet for the logged-in user. 201 with the new wallet,
     /// or 400 with an "errors" object naming each wrong field. Nothing is saved on 400.
     /// </summary>

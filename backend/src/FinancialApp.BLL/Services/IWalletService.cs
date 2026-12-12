@@ -18,5 +18,11 @@ public interface IWalletService
     /// </summary>
     Task<ServiceResult<WalletDto>> UpdateAsync(int userId, int walletId, UpdateWalletRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Deletes a wallet without operations (transfers it received count too). A wallet with operations is refused with
+    /// how many it has, and stays. Another user's wallet: not found.
+    /// </summary>
+    Task<ServiceResult<bool>> DeleteAsync(int userId, int walletId, CancellationToken ct = default);
+
     Task<CreateWalletResult> CreateAsync(int userId, CreateWalletRequest request, CancellationToken ct = default);
 }
