@@ -4,8 +4,14 @@ using FinancialApp.DAL.Repositories;
 
 namespace FinancialApp.BLL.Services;
 
-public class ExchangeRateService(ICurrencyConverter converter, ICurrencyRepository currencies) : IExchangeRateService
+public class ExchangeRateService(
+    ICurrencyConverter converter,
+    ICurrencyRepository currencies,
+    IExchangeRateRepository rates,
+    TimeProvider time) : IExchangeRateService
 {
+    public const int DefaultHistoryDays = 30;
+
     /// <summary>Largest value that fits the numeric(18,2) column.</summary>
     private const decimal MaxAmount = 9_999_999_999_999_999.99m;
 
@@ -49,6 +55,48 @@ public class ExchangeRateService(ICurrencyConverter converter, ICurrencyReposito
         var conversion = result.Conversion!;
         return ConversionPreviewResult.Ok(new ConversionPreviewDto(
             fromCode!, toCode!, value, conversion.Amount, conversion.Rate, conversion.RateDate));
+    }
+
+    public async Task<ServiceResult<RateHistoryDto>> GetHistoryAsync(
+        string? from, string? to, string? start, string? end, CancellationToken ct = default)
+    {
+        var errors = new FieldErrors();
+        var codes = (await currencies.GetAllAsync(ct)).Select(c => c.Code).ToList();
+        var fromCode = ValidateCurrency(from, "from", codes, errors.Add);
+        var toCode = ValidateCurrency(to, "to", codes, errors.Add);
+        // The rule: a currency against itself is not a pair, so the answer is an error and not a list of 1s.
+        if (fromCode is not null && fromCode == toCode)
+            errors.Add("to", "\"from\" and \"to\" must be different currencies.");
+
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var endDate = ValidateDate(end, "end", errors) ?? today;
+        var startDate = ValidateDate(start, "start", errors) ?? endDate.AddDays(1 - DefaultHistoryDays);
+
+        if (errors.Any)
+            return ServiceResult<RateHistoryDto>.Invalid(errors.ToDictionary());
+
+        var rows = await rates.GetHistoryAsync([fromCode!, toCode!], startDate, endDate, ct);
+        var byDay = rows.GroupBy(r => r.RateDate).ToDictionary(g => g.Key, g => g.ToDictionary(r => r.CurrencyCode, r => r.Rate));
+
+        // Only days with a rate for both currencies, calculated like CurrencyConverter (to / from, 8 decimals).
+        var list = byDay
+            .Where(d => d.Value.ContainsKey(fromCode!) && d.Value.ContainsKey(toCode!))
+            .Select(d => new DailyRateDto(d.Key,
+                decimal.Round(d.Value[toCode!] / d.Value[fromCode!], 8, MidpointRounding.AwayFromZero)))
+            .OrderByDescending(d => d.Date)
+            .ToList();
+
+        return ServiceResult<RateHistoryDto>.Ok(new RateHistoryDto(fromCode!, toCode!, startDate, endDate, list));
+    }
+
+    private static DateOnly? ValidateDate(string? value, string parameter, FieldErrors errors)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (DateOnly.TryParseExact(value.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return date;
+
+        errors.Add(parameter, $"\"{value}\" is not a date. Use the format yyyy-MM-dd.");
+        return null;
     }
 
     private static string? ValidateCurrency(

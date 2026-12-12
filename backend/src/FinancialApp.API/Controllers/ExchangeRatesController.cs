@@ -27,6 +27,18 @@ public class ExchangeRatesController(IExchangeRateService service) : ControllerB
         return Ok(result.Preview);
     }
 
+    /// <summary>
+    /// The daily rates of a currency pair, newest first: ?from=EUR&amp;to=RUB&amp;start=2026-12-01&amp;end=2026-12-05
+    /// (default: the 30 days up to today). A day without a rate for both currencies is left out; pairs without a direct
+    /// rate are calculated like the conversion preview. from equal to to, or a currency not in the list: 400 naming the field.
+    /// </summary>
+    [HttpGet("history")]
+    [ProducesResponseType<RateHistoryDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<RateHistoryDto>> History(
+        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? start, [FromQuery] string? end, CancellationToken ct) =>
+        this.ToActionResult(await service.GetHistoryAsync(from, to, start, end, ct));
+
     private static ModelStateDictionary ToModelState(IReadOnlyDictionary<string, string[]> errors)
     {
         var modelState = new ModelStateDictionary();

@@ -250,3 +250,8 @@ Content-Type: application/json
 ### delete a wallet without operations (204); with operations (also received transfers): 409 with how many
 DELETE http://localhost:5080/wallets/11000002
 Authorization: Bearer <token>
+
+### daily rates of a currency pair, newest first (start/end: yyyy-MM-dd, default the 30 days up to today)
+### rule: from equal to to is 400 naming "to"; a currency not in the list: 400 naming the field
+GET http://localhost:5080/exchange-rates/history?from=EUR&to=RUB&start=2026-12-01&end=2026-12-05
+Authorization: Bearer <token>
