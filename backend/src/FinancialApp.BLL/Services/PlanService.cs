@@ -16,6 +16,18 @@ public class PlanService(
     /// <summary>Largest value that fits the numeric(18,2) column.</summary>
     private const decimal MaxAmount = 9_999_999_999_999_999.99m;
 
+    public async Task<IReadOnlyList<PlanListItemDto>> GetAllAsync(int userId, CancellationToken ct = default)
+    {
+        var kinds = (await categories.GetByUserAsync(userId, null, ct)).ToDictionary(c => c.Id, c => c.Kind);
+        return (await plans.GetAllAsync(userId, ct))
+            .Select(p => new PlanListItemDto(
+                Months.ToText(p.Month),
+                p.Items.Where(i => kinds.GetValueOrDefault(i.CategoryId) == CategoryKinds.Expense).Sum(i => i.Amount ?? 0),
+                p.Items.Where(i => kinds.GetValueOrDefault(i.CategoryId) == CategoryKinds.Income).Sum(i => i.Amount ?? 0),
+                p.SavingsTarget))
+            .ToList();
+    }
+
     public async Task<ServiceResult<PlanDto>> GetAsync(int userId, string? month, CancellationToken ct = default)
     {
         var context = await StartAsync(userId, month, ct);
@@ -182,7 +194,8 @@ public class PlanService(
                       $"({Money.Format(available)} {currency}).";
 
         return new PlanDto(Months.ToText(month), currency, plan is not null, expenses, income, expectedIncome, target,
-            available, plannedSpending, warning, f?.TotalExpenses, f?.TotalIncome, f is null ? figures.Message : null);
+            available, plannedSpending, warning, f?.TotalExpenses, f?.TotalIncome, f?.TotalIncome - f?.TotalExpenses,
+            f is null ? figures.Message : null);
     }
 
     private static PlanIncomeDto Income(Category c, decimal? expected, decimal? received)

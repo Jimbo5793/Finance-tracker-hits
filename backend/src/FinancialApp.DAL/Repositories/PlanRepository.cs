@@ -11,6 +11,12 @@ public class PlanRepository(AppDbContext db) : IPlanRepository
     public Task<Plan?> GetAsync(int userId, DateOnly month, CancellationToken ct = default) =>
         db.Plans.AsNoTracking().Include(p => p.Items).FirstOrDefaultAsync(p => p.UserId == userId && p.Month == month, ct);
 
+    public async Task<IReadOnlyList<Plan>> GetAllAsync(int userId, CancellationToken ct = default) =>
+        await db.Plans.AsNoTracking().Include(p => p.Items)
+            .Where(p => p.UserId == userId)
+            .OrderByDescending(p => p.Month)
+            .ToListAsync(ct);
+
     public async Task SaveAsync(int userId, DateOnly month, Action<Plan> change, object auditData, CancellationToken ct = default)
     {
         try

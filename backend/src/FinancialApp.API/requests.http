@@ -278,3 +278,8 @@ Content-Type: application/json
 ### transfers are in neither; no operations: all 0; month=abc: 400 naming "month"
 GET http://localhost:5080/statistics/summary?month=2026-12
 Authorization: Bearer <token>
+
+### every month that has a plan, newest first (planned spending, expected income, savings target)
+GET http://localhost:5080/plans
+Authorization: Bearer <token>
+### GET /plans/{month} also has "result" (received - spent); a month without a plan still has the spending and result

@@ -10,7 +10,7 @@ namespace FinancialApp.BLL.Models;
 /// <see cref="PlannedSpending"/> is the total of the limits that are set. When an expected income is set and the planned
 /// spending is above <see cref="AvailableToSpend"/>, <see cref="Warning"/> says by how much (the plan is still saved).
 /// <see cref="Spent"/> and <see cref="Received"/> are all expenses and incomes of the month (also without a category);
-/// transfers are never counted.
+/// transfers are never counted. <see cref="Result"/> is received minus spent.
 /// When the operations cannot be converted (no rate), the actual amounts are null and <see cref="Notice"/> says why.
 /// </summary>
 public record PlanDto(
@@ -26,7 +26,11 @@ public record PlanDto(
     string? Warning,
     decimal? Spent,
     decimal? Received,
+    decimal? Result,
     string? Notice);
+
+/// <summary>One month that has a plan, for the list of plans. The amounts are the planned ones, in the primary currency.</summary>
+public record PlanListItemDto(string Month, decimal PlannedSpending, decimal ExpectedIncome, decimal? SavingsTarget);
 
 /// <param name="Difference">Received minus expected: below 0 when less came in than expected. Null without an expected income.</param>
 /// <param name="LessThanExpected">How much less than expected came in (0 when at least the expected income). Null without one.</param>

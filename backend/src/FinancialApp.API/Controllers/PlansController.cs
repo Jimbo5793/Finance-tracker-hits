@@ -16,7 +16,21 @@ namespace FinancialApp.API.Controllers;
 [Route("plans")]
 public class PlansController(IPlanService service) : ControllerBase
 {
-    /// <summary>The plan of a month. A month without a plan answers "hasPlan": false and no amounts.</summary>
+    /// <summary>Every month that has a plan, newest first, with its planned spending, expected income and savings target.</summary>
+    [HttpGet]
+    [ProducesResponseType<IReadOnlyList<PlanListItemDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<PlanListItemDto>>> GetAll(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return Ok(await service.GetAllAsync(userId.Value, ct));
+    }
+
+    /// <summary>
+    /// The plan of a month with the spending and the result (income minus expenses). A month without a plan answers
+    /// "hasPlan": false and no planned amounts, but still the spending and the result.
+    /// </summary>
     [HttpGet("{month}")]
     [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

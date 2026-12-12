@@ -8,6 +8,9 @@ namespace FinancialApp.BLL.Services;
 /// </summary>
 public interface IPlanService
 {
+    /// <summary>Every month that has a plan, newest first. Only the user's own plans.</summary>
+    Task<IReadOnlyList<PlanListItemDto>> GetAllAsync(int userId, CancellationToken ct = default);
+
     Task<ServiceResult<PlanDto>> GetAsync(int userId, string? month, CancellationToken ct = default);
 
     /// <summary>Sets (or with null clears) the limit of one expense category. Another user's category: not found.</summary>
