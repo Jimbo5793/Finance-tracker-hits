@@ -167,7 +167,7 @@ public class PlanService(
             .ToList();
 
         var income = incomeCategories
-            .Select(c => new PlanIncomeDto(c.Id, c.Name, c.Icon, planned.GetValueOrDefault(c.Id)))
+            .Select(c => Income(c, planned.GetValueOrDefault(c.Id), f?.ReceivedIn(c.Id)))
             .ToList();
 
         var expectedIncome = income.Sum(i => i.Expected ?? 0);
@@ -182,7 +182,15 @@ public class PlanService(
                       $"({Money.Format(available)} {currency}).";
 
         return new PlanDto(Months.ToText(month), currency, plan is not null, expenses, income, expectedIncome, target,
-            available, plannedSpending, warning, f is null ? figures.Message : null);
+            available, plannedSpending, warning, f?.TotalExpenses, f?.TotalIncome, f is null ? figures.Message : null);
+    }
+
+    private static PlanIncomeDto Income(Category c, decimal? expected, decimal? received)
+    {
+        decimal? difference = received - expected;
+        return new PlanIncomeDto(c.Id, c.Name, c.Icon, expected, received, difference,
+            difference is null ? null : Math.Max(-difference.Value, 0),
+            difference is null ? null : Math.Max(difference.Value, 0));
     }
 
     private static PlanExpenseDto Expense(Category c, decimal? planned, decimal? spent)

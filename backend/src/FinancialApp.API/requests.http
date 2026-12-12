@@ -271,3 +271,5 @@ Content-Type: application/json
 }
 ### the plan answers also hold "plannedSpending" (total of the limits) and a "warning" when it is above
 ### "availableToSpend" (only when an expected income is set); the plan is saved anyway
+### per income category the plan also has "received", "difference" (received - expected), "lessThanExpected" and
+### "moreThanExpected"; "spent" and "received" at the top are the totals of the month (transfers never count)

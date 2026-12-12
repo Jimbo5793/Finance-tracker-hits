@@ -9,7 +9,9 @@ namespace FinancialApp.BLL.Models;
 /// <see cref="SavingsTarget"/> is null when not set; <see cref="AvailableToSpend"/> is the expected income minus the target.
 /// <see cref="PlannedSpending"/> is the total of the limits that are set. When an expected income is set and the planned
 /// spending is above <see cref="AvailableToSpend"/>, <see cref="Warning"/> says by how much (the plan is still saved).
-/// When the spending cannot be converted (no rate), "spent" is null and <see cref="Notice"/> says why.
+/// <see cref="Spent"/> and <see cref="Received"/> are all expenses and incomes of the month (also without a category);
+/// transfers are never counted.
+/// When the operations cannot be converted (no rate), the actual amounts are null and <see cref="Notice"/> says why.
 /// </summary>
 public record PlanDto(
     string Month,
@@ -22,9 +24,16 @@ public record PlanDto(
     decimal AvailableToSpend,
     decimal PlannedSpending,
     string? Warning,
+    decimal? Spent,
+    decimal? Received,
     string? Notice);
 
-public record PlanIncomeDto(int CategoryId, string Name, string Icon, decimal? Expected);
+/// <param name="Difference">Received minus expected: below 0 when less came in than expected. Null without an expected income.</param>
+/// <param name="LessThanExpected">How much less than expected came in (0 when at least the expected income). Null without one.</param>
+/// <param name="MoreThanExpected">How much more than expected came in (0 when not more). Null without an expected income.</param>
+public record PlanIncomeDto(
+    int CategoryId, string Name, string Icon, decimal? Expected, decimal? Received,
+    decimal? Difference, decimal? LessThanExpected, decimal? MoreThanExpected);
 
 /// <param name="Difference">Planned minus spent: what is left, or below 0 how much is over the plan. Null without a limit.</param>
 /// <param name="Left">What can still be spent (0 when over the plan). Null without a limit.</param>
