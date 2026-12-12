@@ -9,7 +9,7 @@ namespace FinancialApp.API.Controllers;
 
 /// <summary>
 /// Plans per month ("yyyy-MM"), in the primary currency. A wrong month is a 400 naming "month";
-/// 409 when the user has no primary currency.
+/// 409 when the user has no primary currency, and for any change to the plan of a closed month.
 /// </summary>
 [ApiController]
 [Authorize]

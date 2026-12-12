@@ -14,6 +14,9 @@ public class PlanService(
 {
     public const string CategoryNotFoundMessage = "Category not found.";
 
+    public static string ClosedMonthMessage(DateOnly month) =>
+        $"The plan of {Months.ToText(month)} cannot be changed because the month is closed. Months before the current month are closed.";
+
     /// <summary>Largest value that fits the numeric(18,2) column.</summary>
     private const decimal MaxAmount = 9_999_999_999_999_999.99m;
 
@@ -49,7 +52,7 @@ public class PlanService(
     private async Task<ServiceResult<PlanDto>> SetItemAsync(
         int userId, string? month, int categoryId, PlanAmountRequest request, string kind, CancellationToken ct)
     {
-        var context = await StartAsync(userId, month, ct);
+        var context = await StartAsync(userId, month, ct, forChange: true);
         if (context.Error is not null) return context.Error;
 
         var category = await categories.GetForUserAsync(categoryId, userId, ct);
@@ -77,7 +80,7 @@ public class PlanService(
     public async Task<ServiceResult<PlanDto>> SetSavingsTargetAsync(
         int userId, string? month, PlanAmountRequest request, CancellationToken ct = default)
     {
-        var context = await StartAsync(userId, month, ct);
+        var context = await StartAsync(userId, month, ct, forChange: true);
         if (context.Error is not null) return context.Error;
 
         var errors = new FieldErrors();
@@ -118,7 +121,7 @@ public class PlanService(
 
     public async Task<ServiceResult<PlanDto>> SaveAsync(int userId, string? month, SavePlanRequest request, CancellationToken ct = default)
     {
-        var context = await StartAsync(userId, month, ct);
+        var context = await StartAsync(userId, month, ct, forChange: true);
         if (context.Error is not null) return context.Error;
 
         var errors = new FieldErrors();
@@ -149,12 +152,15 @@ public class PlanService(
         return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
     }
 
-    /// <summary>Checks the month and that the user has a primary currency.</summary>
+    /// <summary>Checks the month and that the user has a primary currency. A change to a closed month is refused.</summary>
     private async Task<(DateOnly Month, string? Currency, ServiceResult<PlanDto>? Error)> StartAsync(
-        int userId, string? month, CancellationToken ct)
+        int userId, string? month, CancellationToken ct, bool forChange = false)
     {
         if (!Months.TryParse(month, out var firstDay))
             return (default, null, ServiceResult<PlanDto>.Invalid("month", Months.InvalidMessage(month)));
+
+        if (forChange && months.IsClosed(firstDay))
+            return (firstDay, null, ServiceResult<PlanDto>.Refused(ClosedMonthMessage(firstDay)));
 
         var currency = await users.GetPrimaryCurrencyAsync(userId, ct);
         if (currency is null)

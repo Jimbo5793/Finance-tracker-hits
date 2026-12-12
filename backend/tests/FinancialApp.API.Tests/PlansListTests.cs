@@ -17,7 +17,7 @@ public class PlansListTests(ApiFactory api)
     public async Task GetPlans_ListsEveryMonthWithAPlan_NewestFirst()
     {
         var u = await UserAsync();
-        await PutLimitAsync(u, "2026-10", 1000);
+        await InsertPlanAsync(u, new DateOnly(2026, 10, 1), 1000); // a closed month: the API refuses changes to it
         await PutLimitAsync(u, TestData.ThisMonth, 10000);
         await PutLimitAsync(u, "2027-01", 3000);
 
@@ -42,7 +42,7 @@ public class PlansListTests(ApiFactory api)
     {
         var u = await UserAsync();
         var month = Months.ToText(LastMonth);
-        await PutLimitAsync(u, month, 10000);
+        await InsertPlanAsync(u, LastMonth, 10000);
         await api.InsertOperationAsync(u.Wallet, OperationTypes.Income, 50000, LastMonth.AddDays(1), u.Salary);
         await api.InsertOperationAsync(u.Wallet, OperationTypes.Expense, 7000, LastMonth.AddDays(2), u.Food);
         await api.InsertOperationAsync(u.Wallet, OperationTypes.Expense, 35000, LastMonth.AddDays(3));
@@ -113,6 +113,12 @@ public class PlansListTests(ApiFactory api)
             await api.CreateCategoryAsync(userId, "Food"),
             await api.CreateCategoryAsync(userId, "Salary", "income"));
     }
+
+    private Task InsertPlanAsync(TestUser u, DateOnly month, decimal foodLimit) => api.QueryDbAsync(db =>
+    {
+        db.Plans.Add(new Plan { UserId = u.Id, Month = month, Items = [new PlanItem { CategoryId = u.Food, Amount = foodLimit }] });
+        return db.SaveChangesAsync();
+    });
 
     private async Task PutLimitAsync(TestUser u, string month, decimal amount) =>
         (await api.SendAsync(HttpMethod.Put, u.Id, $"/plans/{month}/limits/{u.Food}", $$"""{ "amount": {{amount}} }""")).EnsureSuccessStatusCode();

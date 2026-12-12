@@ -283,3 +283,4 @@ Authorization: Bearer <token>
 GET http://localhost:5080/plans
 Authorization: Bearer <token>
 ### GET /plans/{month} also has "result" (received - spent); a month without a plan still has the spending and result
+### any change to the plan of a closed month (before the current month): 409 saying the month is closed

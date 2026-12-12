@@ -4,7 +4,8 @@ namespace FinancialApp.BLL.Services;
 
 /// <summary>
 /// Plans of a month. The month is "yyyy-MM"; a wrong month is an error on "month". Every call is refused (409) when the
-/// user has no primary currency, because the planned amounts are in that currency.
+/// user has no primary currency, because the planned amounts are in that currency. A change to the plan of a closed month
+/// (before the current month, see <see cref="IMonthRule"/>) is refused with the reason, and nothing changes.
 /// </summary>
 public interface IPlanService
 {
