@@ -285,3 +285,6 @@ GET http://localhost:5080/plans
 Authorization: Bearer <token>
 ### GET /plans/{month} also has "result" (received - spent); a month without a plan still has the spending and result
 ### any change to the plan of a closed month (before the current month): 409 saying the month is closed
+
+### sessions: a token stops working after 30 minutes without a call (Session:IdleTimeoutMinutes); every call
+### starts the 30 minutes again; a token lives at most Jwt:LifetimeMinutes (720) however active the session is

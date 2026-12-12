@@ -19,6 +19,8 @@ public class AuthTokenConfig : IEntityTypeConfiguration<AuthToken>
         b.Property(a => a.CreatedAt).HasColumnName("created_at")
             .HasColumnType("timestamptz").HasDefaultValueSql("now()");
         b.Property(a => a.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");
+        b.Property(a => a.LastUsedAt).HasColumnName("last_used_at")
+            .HasColumnType("timestamptz").HasDefaultValueSql("now()");
 
         b.HasOne(a => a.User).WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(a => a.Jti).IsUnique().HasDatabaseName("ux_auth_tokens_jti");

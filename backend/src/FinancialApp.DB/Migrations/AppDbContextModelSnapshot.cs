@@ -141,6 +141,12 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("jti");
 
+                    b.Property<DateTime>("LastUsedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("last_used_at")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
                         .HasColumnName("user_id");

@@ -2,6 +2,7 @@ using FinancialApp.BLL.Models;
 using FinancialApp.DAL.Repositories;
 using FinancialApp.DB.Entities;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace FinancialApp.BLL.Services;
 
@@ -9,7 +10,9 @@ public class AuthService(
     IUserRepository users,
     IAuthTokenRepository tokens,
     IPasswordHasher<User> hasher,
-    ITokenIssuer issuer) : IAuthService
+    ITokenIssuer issuer,
+    TimeProvider time,
+    IOptions<SessionTimeoutOptions> session) : IAuthService
 {
     private static readonly string DummyHash =
         new PasswordHasher<User>().HashPassword(new User(), Guid.NewGuid().ToString());
@@ -35,12 +38,16 @@ public class AuthService(
             UserId = user.Id,
             Jti = issued.Jti,
             ExpiresAt = issued.ExpiresAt,
+            LastUsedAt = time.GetUtcNow().UtcDateTime,
         }, ct);
 
         return LoginResult.Succeeded(new LoginResponse(issued.Token, issued.ExpiresAt));
     }
-    public Task<bool> IsTokenActiveAsync(Guid jti, CancellationToken ct = default) =>
-        tokens.IsActiveAsync(jti, DateTime.UtcNow, ct);
+    public Task<bool> IsTokenActiveAsync(Guid jti, CancellationToken ct = default)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        return tokens.TouchIfActiveAsync(jti, now, now.AddMinutes(-session.Value.IdleTimeoutMinutes), ct);
+    }
 
     public Task LogoutAsync(Guid jti, CancellationToken ct = default) =>
         tokens.DeleteAsync(jti, ct);

@@ -28,6 +28,7 @@ services:
       Seed__Password: ${SEED_PASSWORD}
       RateProvider__ApiKey: ${RATE_PROVIDER_API_KEY:-}
       App__TimeZone: ${APP_TIME_ZONE:-UTC}
+      Session__IdleTimeoutMinutes: ${SESSION_IDLE_TIMEOUT_MINUTES:-30}
       RateJob__RunAtUtc: ${RATE_JOB_RUN_AT_UTC:-00:10}
       Smtp__Host: mailpit
       Smtp__Port: 1025
