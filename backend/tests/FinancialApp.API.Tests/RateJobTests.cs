@@ -202,6 +202,8 @@ public class RateJobTests(ApiFactory api) : IAsyncLifetime
     [Fact]
     public async Task Schedule_2MinutesAhead_RunsOnce_AndTheRunIsRecorded()
     {
+        // With usable rates saved, the run at startup is skipped and only the schedule calls the provider.
+        await SaveRatesAsync(Today.AddDays(-1), 1m);
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var provider = new FakeRateProvider(_ => FullBatch(Today, 1m), time);
         var runAt = TimeOnly.FromDateTime(time.GetUtcNow().UtcDateTime.AddMinutes(2));
@@ -233,10 +235,34 @@ public class RateJobTests(ApiFactory api) : IAsyncLifetime
         var run = await api.QueryDbAsync(db => db.RateJobRuns.SingleAsync());
         Assert.Equal(RateJobStatuses.Succeeded, run.Status);
         Assert.Equal(Today, run.RateDate);
-        Assert.Equal(5, (await RatesAsync()).Count);
+        Assert.Equal(5, (await RatesAsync()).Count(r => r.RateDate == Today));
 
         time.Advance(TimeSpan.FromHours(1));
         await WaitUntilAsync(async () => await api.QueryDbAsync(db => db.RateJobRuns.CountAsync()) == 2);
+    }
+
+    [Fact]
+    public async Task Startup_WithoutRates_RunsOnceAtOnce()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var provider = new FakeRateProvider(_ => FullBatch(Today, 1m), time);
+        await using var app = api.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("RateJob:Enabled", "true");
+            b.UseSetting("RateJob:RunAtUtc", TimeOnly.FromDateTime(time.GetUtcNow().UtcDateTime.AddHours(2)).ToString("HH:mm:ss"));
+            b.ConfigureTestServices(s =>
+            {
+                s.AddSingleton<IRateProvider>(provider);
+                s.AddSingleton<TimeProvider>(time);
+            });
+        });
+        _ = app.Services;
+
+        await WaitUntilAsync(async () => await api.QueryDbAsync(db => db.RateJobRuns.CountAsync()) == 1);
+        await Task.Delay(300);
+
+        Assert.Single(provider.Calls);
+        Assert.Equal(5, (await RatesAsync()).Count);
     }
 
     [Theory]
@@ -287,6 +313,13 @@ public class RateJobTests(ApiFactory api) : IAsyncLifetime
             time ?? TimeProvider.System,
             logs ?? new ListLogger<RateJob>());
         return await job.RunAsync();
+    }
+
+    private async Task SaveRatesAsync(DateOnly date, decimal factor)
+    {
+        using var scope = api.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IExchangeRateRepository>()
+            .SaveRatesAsync(date, FullBatch(date, factor).Rates);
     }
 
     private Task<List<ExchangeRate>> RatesAsync() => api.QueryDbAsync(db =>
