@@ -11,4 +11,4 @@ public record PlanItemRequest(JsonElement? CategoryId, JsonElement? Amount);
 /// The whole plan of a month, sent when the user finishes it. A list that is sent replaces that part of the plan;
 /// a list that is not sent leaves it as it is.
 /// </summary>
-public record SavePlanRequest(IReadOnlyList<PlanItemRequest>? Limits);
+public record SavePlanRequest(IReadOnlyList<PlanItemRequest>? Limits, IReadOnlyList<PlanItemRequest>? ExpectedIncome = null);

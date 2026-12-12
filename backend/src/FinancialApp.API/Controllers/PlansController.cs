@@ -30,7 +30,8 @@ public class PlansController(IPlanService service) : ControllerBase
     }
 
     /// <summary>
-    /// Saves the whole plan of a month (also without any limit), e.g. { "limits": [{ "categoryId": 1, "amount": 10000 }] }.
+    /// Saves the whole plan of a month (also without any limit), e.g. { "limits": [{ "categoryId": 1, "amount": 10000 }],
+    /// "expectedIncome": [{ "categoryId": 2, "amount": 50000 }] }.
     /// A list that is sent replaces that part of the plan. 200 with the plan, 400 naming each wrong field.
     /// </summary>
     [HttpPut("{month}")]
@@ -43,6 +44,24 @@ public class PlansController(IPlanService service) : ControllerBase
         if (userId is null) return Unauthorized();
 
         return this.ToActionResult(await service.SaveAsync(userId.Value, month, request ?? new SavePlanRequest(null), ct));
+    }
+
+    /// <summary>
+    /// Sets the expected income of one income category, { "amount": 50000 } (null clears it).
+    /// 200 with the plan, 400 naming "amount", or "categoryId" for an expense category; 404 for a category that is not the user's.
+    /// </summary>
+    [HttpPut("{month}/expected-income/{categoryId:int}")]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> SetExpectedIncome(
+        string month, int categoryId, [FromBody, ValidateNever] PlanAmountRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.SetExpectedIncomeAsync(userId.Value, month, categoryId, request, ct));
     }
 
     /// <summary>

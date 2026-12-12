@@ -24,8 +24,17 @@ public class PlanService(
         return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
     }
 
-    public async Task<ServiceResult<PlanDto>> SetLimitAsync(
-        int userId, string? month, int categoryId, PlanAmountRequest request, CancellationToken ct = default)
+    public Task<ServiceResult<PlanDto>> SetLimitAsync(
+        int userId, string? month, int categoryId, PlanAmountRequest request, CancellationToken ct = default) =>
+        SetItemAsync(userId, month, categoryId, request, CategoryKinds.Expense, ct);
+
+    public Task<ServiceResult<PlanDto>> SetExpectedIncomeAsync(
+        int userId, string? month, int categoryId, PlanAmountRequest request, CancellationToken ct = default) =>
+        SetItemAsync(userId, month, categoryId, request, CategoryKinds.Income, ct);
+
+    /// <summary>The limit of an expense category, or the expected income of an income category.</summary>
+    private async Task<ServiceResult<PlanDto>> SetItemAsync(
+        int userId, string? month, int categoryId, PlanAmountRequest request, string kind, CancellationToken ct)
     {
         var context = await StartAsync(userId, month, ct);
         if (context.Error is not null) return context.Error;
@@ -35,14 +44,19 @@ public class PlanService(
             return ServiceResult<PlanDto>.NotFound(CategoryNotFoundMessage);
 
         var errors = new FieldErrors();
-        if (category.Kind != CategoryKinds.Expense)
-            errors.Add("categoryId", $"\"{category.Name}\" is an income category. Only expense categories have a limit.");
+        if (category.Kind != kind)
+            errors.Add("categoryId", kind == CategoryKinds.Expense
+                ? $"\"{category.Name}\" is an income category. Only expense categories have a limit."
+                : $"\"{category.Name}\" is an expense category. Only income categories have an expected income.");
         var amount = ValidateAmount(request.Amount, "amount", errors);
         if (errors.Any)
             return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
 
+        var change = new { CategoryId = category.Id, Amount = amount };
         await plans.SaveAsync(userId, context.Month, plan => SetItem(plan, category.Id, amount),
-            new { Month = Months.ToText(context.Month), Limit = new { CategoryId = category.Id, Amount = amount } }, ct);
+            kind == CategoryKinds.Expense
+                ? new { Month = Months.ToText(context.Month), Limit = change }
+                : (object)new { Month = Months.ToText(context.Month), ExpectedIncome = change }, ct);
 
         return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
     }
@@ -54,15 +68,23 @@ public class PlanService(
 
         var errors = new FieldErrors();
         var limits = await ValidateItemsAsync(userId, request.Limits, "limits", CategoryKinds.Expense, errors, ct);
+        var expected = await ValidateItemsAsync(userId, request.ExpectedIncome, "expectedIncome", CategoryKinds.Income, errors, ct);
         if (errors.Any)
             return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
 
         var expenseIds = await CategoryIdsAsync(userId, CategoryKinds.Expense, ct);
+        var incomeIds = await CategoryIdsAsync(userId, CategoryKinds.Income, ct);
         await plans.SaveAsync(userId, context.Month, plan =>
             {
                 if (limits is not null) ReplaceItems(plan, expenseIds, limits);
+                if (expected is not null) ReplaceItems(plan, incomeIds, expected);
             },
-            new { Month = Months.ToText(context.Month), Limits = limits?.Select(l => new { CategoryId = l.Key, Amount = l.Value }) }, ct);
+            new
+            {
+                Month = Months.ToText(context.Month),
+                Limits = limits?.Select(l => new { CategoryId = l.Key, Amount = l.Value }),
+                ExpectedIncome = expected?.Select(l => new { CategoryId = l.Key, Amount = l.Value }),
+            }, ct);
 
         return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
     }
@@ -85,7 +107,9 @@ public class PlanService(
     {
         var plan = await plans.GetAsync(userId, month, ct);
         var planned = plan?.Items.ToDictionary(i => i.CategoryId, i => i.Amount) ?? [];
-        var expenseCategories = await categories.GetByUserAsync(userId, CategoryKinds.Expense, ct);
+        var all = await categories.GetByUserAsync(userId, null, ct);
+        var expenseCategories = all.Where(c => c.Kind == CategoryKinds.Expense);
+        var incomeCategories = all.Where(c => c.Kind == CategoryKinds.Income);
 
         // The plan is still shown when the spending cannot be converted; only "spent" is missing then.
         var figures = await statistics.GetMonthFiguresAsync(userId, month, ct);
@@ -95,7 +119,12 @@ public class PlanService(
             .Select(c => Expense(c, planned.GetValueOrDefault(c.Id), f?.SpentIn(c.Id)))
             .ToList();
 
-        return new PlanDto(Months.ToText(month), currency, plan is not null, expenses, f is null ? figures.Message : null);
+        var income = incomeCategories
+            .Select(c => new PlanIncomeDto(c.Id, c.Name, c.Icon, planned.GetValueOrDefault(c.Id)))
+            .ToList();
+
+        return new PlanDto(Months.ToText(month), currency, plan is not null, expenses,
+            income, income.Sum(i => i.Expected ?? 0), f is null ? figures.Message : null);
     }
 
     private static PlanExpenseDto Expense(Category c, decimal? planned, decimal? spent)
