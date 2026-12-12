@@ -16,6 +16,12 @@ public interface IPlanService
     /// <summary>Sets (or with null clears) the expected income of one income category. Another user's category: not found.</summary>
     Task<ServiceResult<PlanDto>> SetExpectedIncomeAsync(int userId, string? month, int categoryId, PlanAmountRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Sets (or with null clears) the savings target. A target above the expected income is an error on "amount" and
+    /// is not saved; exactly the expected income is fine and leaves 0 to spend.
+    /// </summary>
+    Task<ServiceResult<PlanDto>> SetSavingsTargetAsync(int userId, string? month, PlanAmountRequest request, CancellationToken ct = default);
+
     /// <summary>Saves the whole plan, also one without any limit.</summary>
     Task<ServiceResult<PlanDto>> SaveAsync(int userId, string? month, SavePlanRequest request, CancellationToken ct = default);
 }

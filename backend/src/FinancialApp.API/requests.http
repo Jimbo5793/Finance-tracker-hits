@@ -259,3 +259,13 @@ Authorization: Bearer <token>
 ### rule: more than 366 days is 400 naming "end" (the range is not cut)
 GET http://localhost:5080/exchange-rates/history?from=EUR&to=RUB&start=2026-12-01&end=2026-12-05
 Authorization: Bearer <token>
+
+### set the savings target (null clears it); "availableToSpend" = expected income - savings target
+### a target above the expected income: 400 naming "amount", not saved; exactly the expected income leaves 0
+PUT http://localhost:5080/plans/2026-12/savings-target
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "amount": 10000
+}

@@ -6,6 +6,7 @@ namespace FinancialApp.BLL.Models;
 /// <see cref="HasPlan"/> is false when the month has no plan yet. Incomes and transfers are never in "spent".
 /// Every income category is listed in <see cref="Income"/> with its expected income (null when not set), and
 /// <see cref="ExpectedIncome"/> is the total of the expected incomes that are set.
+/// <see cref="SavingsTarget"/> is null when not set; <see cref="AvailableToSpend"/> is the expected income minus the target.
 /// When the spending cannot be converted (no rate), "spent" is null and <see cref="Notice"/> says why.
 /// </summary>
 public record PlanDto(
@@ -15,6 +16,8 @@ public record PlanDto(
     IReadOnlyList<PlanExpenseDto> Expenses,
     IReadOnlyList<PlanIncomeDto> Income,
     decimal ExpectedIncome,
+    decimal? SavingsTarget,
+    decimal AvailableToSpend,
     string? Notice);
 
 public record PlanIncomeDto(int CategoryId, string Name, string Icon, decimal? Expected);

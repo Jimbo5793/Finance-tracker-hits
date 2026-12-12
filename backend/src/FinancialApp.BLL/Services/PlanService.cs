@@ -61,6 +61,48 @@ public class PlanService(
         return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
     }
 
+    public async Task<ServiceResult<PlanDto>> SetSavingsTargetAsync(
+        int userId, string? month, PlanAmountRequest request, CancellationToken ct = default)
+    {
+        var context = await StartAsync(userId, month, ct);
+        if (context.Error is not null) return context.Error;
+
+        var errors = new FieldErrors();
+        var target = ValidateAmount(request.Amount, "amount", errors);
+        if (!errors.Any)
+            await CheckTargetAsync(userId, context.Month, target, null, "amount", errors, ct);
+        if (errors.Any)
+            return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
+
+        await plans.SaveAsync(userId, context.Month, plan => plan.SavingsTarget = target,
+            new { Month = Months.ToText(context.Month), SavingsTarget = target }, ct);
+
+        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+    }
+
+    /// <summary>
+    /// A savings target must not be above the expected income: the saved one, or <paramref name="newExpected"/> when the
+    /// same request replaces the expected incomes.
+    /// </summary>
+    private async Task CheckTargetAsync(int userId, DateOnly month, decimal? target, Dictionary<int, decimal?>? newExpected,
+        string field, FieldErrors errors, CancellationToken ct)
+    {
+        if (target is null) return;
+
+        decimal expected;
+        if (newExpected is not null)
+            expected = newExpected.Values.Sum(v => v ?? 0);
+        else
+        {
+            var incomeIds = await CategoryIdsAsync(userId, CategoryKinds.Income, ct);
+            var plan = await plans.GetAsync(userId, month, ct);
+            expected = plan?.Items.Where(i => incomeIds.Contains(i.CategoryId)).Sum(i => i.Amount ?? 0) ?? 0;
+        }
+
+        if (target > expected)
+            errors.Add(field, $"The savings target ({target:0.##}) is higher than the expected income ({expected:0.##}).");
+    }
+
     public async Task<ServiceResult<PlanDto>> SaveAsync(int userId, string? month, SavePlanRequest request, CancellationToken ct = default)
     {
         var context = await StartAsync(userId, month, ct);
@@ -69,6 +111,9 @@ public class PlanService(
         var errors = new FieldErrors();
         var limits = await ValidateItemsAsync(userId, request.Limits, "limits", CategoryKinds.Expense, errors, ct);
         var expected = await ValidateItemsAsync(userId, request.ExpectedIncome, "expectedIncome", CategoryKinds.Income, errors, ct);
+        var target = ValidateAmount(request.SavingsTarget, "savingsTarget", errors);
+        if (!errors.Any)
+            await CheckTargetAsync(userId, context.Month, target, expected, "savingsTarget", errors, ct);
         if (errors.Any)
             return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
 
@@ -78,12 +123,14 @@ public class PlanService(
             {
                 if (limits is not null) ReplaceItems(plan, expenseIds, limits);
                 if (expected is not null) ReplaceItems(plan, incomeIds, expected);
+                if (target is not null) plan.SavingsTarget = target;
             },
             new
             {
                 Month = Months.ToText(context.Month),
                 Limits = limits?.Select(l => new { CategoryId = l.Key, Amount = l.Value }),
                 ExpectedIncome = expected?.Select(l => new { CategoryId = l.Key, Amount = l.Value }),
+                SavingsTarget = target,
             }, ct);
 
         return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
@@ -123,8 +170,11 @@ public class PlanService(
             .Select(c => new PlanIncomeDto(c.Id, c.Name, c.Icon, planned.GetValueOrDefault(c.Id)))
             .ToList();
 
+        var expectedIncome = income.Sum(i => i.Expected ?? 0);
+        var target = plan?.SavingsTarget;
+
         return new PlanDto(Months.ToText(month), currency, plan is not null, expenses,
-            income, income.Sum(i => i.Expected ?? 0), f is null ? figures.Message : null);
+            income, expectedIncome, target, expectedIncome - (target ?? 0), f is null ? figures.Message : null);
     }
 
     private static PlanExpenseDto Expense(Category c, decimal? planned, decimal? spent)

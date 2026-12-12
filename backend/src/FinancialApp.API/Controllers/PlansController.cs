@@ -65,6 +65,23 @@ public class PlansController(IPlanService service) : ControllerBase
     }
 
     /// <summary>
+    /// Sets the savings target, { "amount": 10000 } (null clears it). "availableToSpend" in the plan is the expected
+    /// income minus the target. A target above the expected income: 400 naming "amount", and it is not saved.
+    /// </summary>
+    [HttpPut("{month}/savings-target")]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> SetSavingsTarget(
+        string month, [FromBody, ValidateNever] PlanAmountRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.SetSavingsTargetAsync(userId.Value, month, request, ct));
+    }
+
+    /// <summary>
     /// Sets the limit of one expense category, { "amount": 10000 } (null clears it; 0 is a limit of 0).
     /// 200 with the plan, 400 naming "amount" or "categoryId", 404 for a category that is not the user's.
     /// </summary>
