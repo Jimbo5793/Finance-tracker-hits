@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<RateJobRun> RateJobRuns => Set<RateJobRun>();
     public DbSet<PendingSignup> PendingSignups => Set<PendingSignup>();
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<PlanItem> PlanItems => Set<PlanItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,6 +34,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.HasSequence<int>("exchange_rates_id_seq").StartsAt(IdRanges.ExchangeRatesStart).HasMax(IdRanges.ExchangeRatesEnd);
         modelBuilder.HasSequence<int>("rate_job_runs_id_seq").StartsAt(IdRanges.RateJobRunsStart).HasMax(IdRanges.RateJobRunsEnd);
         modelBuilder.HasSequence<int>("pending_signups_id_seq").StartsAt(IdRanges.PendingSignupsStart).HasMax(IdRanges.PendingSignupsEnd);
+        modelBuilder.HasSequence<int>("plans_id_seq").StartsAt(IdRanges.PlansStart).HasMax(IdRanges.PlansEnd);
+        modelBuilder.HasSequence<int>("plan_items_id_seq").StartsAt(IdRanges.PlanItemsStart).HasMax(IdRanges.PlanItemsEnd);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -49,6 +53,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     private void TouchUpdatedAt()
     {
         foreach (var e in ChangeTracker.Entries<Wallet>().Where(e => e.State == EntityState.Modified))
+            e.Entity.UpdatedAt = DateTime.UtcNow;
+        foreach (var e in ChangeTracker.Entries<Plan>().Where(e => e.State == EntityState.Modified))
             e.Entity.UpdatedAt = DateTime.UtcNow;
     }
 }

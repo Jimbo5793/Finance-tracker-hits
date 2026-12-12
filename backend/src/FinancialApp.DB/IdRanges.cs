@@ -28,4 +28,10 @@ public static class IdRanges
 
     public const int PendingSignupsStart = 18000001;
     public const int PendingSignupsEnd = 18999999;
+
+    public const int PlansStart = 19000001;
+    public const int PlansEnd = 19999999;
+
+    public const int PlanItemsStart = 20000001;
+    public const int PlanItemsEnd = 20999999;
 }

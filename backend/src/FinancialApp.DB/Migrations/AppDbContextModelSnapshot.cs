@@ -43,6 +43,14 @@ namespace FinancialApp.DB.Migrations
                 .StartsAt(18000001L)
                 .HasMax(18999999L);
 
+            modelBuilder.HasSequence<int>("plan_items_id_seq")
+                .StartsAt(20000001L)
+                .HasMax(20999999L);
+
+            modelBuilder.HasSequence<int>("plans_id_seq")
+                .StartsAt(19000001L)
+                .HasMax(19999999L);
+
             modelBuilder.HasSequence<int>("rate_job_runs_id_seq")
                 .StartsAt(17000001L)
                 .HasMax(17999999L);
@@ -481,6 +489,89 @@ namespace FinancialApp.DB.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinancialApp.DB.Entities.Plan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('plans_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "plans_id_seq");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ux_plans_user_month");
+
+                    b.ToTable("plans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_plans_id_range", "id BETWEEN 19000001 AND 19999999");
+
+                            t.HasCheckConstraint("ck_plans_month_first_day", "EXTRACT(DAY FROM month) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.PlanItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('plan_items_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "plan_items_id_seq");
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("integer")
+                        .HasColumnName("category_id");
+
+                    b.Property<int>("PlanId")
+                        .HasColumnType("integer")
+                        .HasColumnName("plan_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_plan_items_category");
+
+                    b.HasIndex("PlanId", "CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_plan_items_plan_category");
+
+                    b.ToTable("plan_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_items_amount", "amount >= 0");
+
+                            t.HasCheckConstraint("ck_plan_items_id_range", "id BETWEEN 20000001 AND 20999999");
+                        });
+                });
+
             modelBuilder.Entity("FinancialApp.DB.Entities.RateJobRun", b =>
                 {
                     b.Property<int>("Id")
@@ -774,6 +865,36 @@ namespace FinancialApp.DB.Migrations
                     b.Navigation("Wallet");
                 });
 
+            modelBuilder.Entity("FinancialApp.DB.Entities.Plan", b =>
+                {
+                    b.HasOne("FinancialApp.DB.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.PlanItem", b =>
+                {
+                    b.HasOne("FinancialApp.DB.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinancialApp.DB.Entities.Plan", "Plan")
+                        .WithMany("Items")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Plan");
+                });
+
             modelBuilder.Entity("FinancialApp.DB.Entities.Subcategory", b =>
                 {
                     b.HasOne("FinancialApp.DB.Entities.Category", "Parent")
@@ -815,6 +936,11 @@ namespace FinancialApp.DB.Migrations
             modelBuilder.Entity("FinancialApp.DB.Entities.Category", b =>
                 {
                     b.Navigation("Subcategories");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.Plan", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }
