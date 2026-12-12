@@ -7,6 +7,8 @@ namespace FinancialApp.BLL.Models;
 /// Every income category is listed in <see cref="Income"/> with its expected income (null when not set), and
 /// <see cref="ExpectedIncome"/> is the total of the expected incomes that are set.
 /// <see cref="SavingsTarget"/> is null when not set; <see cref="AvailableToSpend"/> is the expected income minus the target.
+/// <see cref="PlannedSpending"/> is the total of the limits that are set. When an expected income is set and the planned
+/// spending is above <see cref="AvailableToSpend"/>, <see cref="Warning"/> says by how much (the plan is still saved).
 /// When the spending cannot be converted (no rate), "spent" is null and <see cref="Notice"/> says why.
 /// </summary>
 public record PlanDto(
@@ -18,6 +20,8 @@ public record PlanDto(
     decimal ExpectedIncome,
     decimal? SavingsTarget,
     decimal AvailableToSpend,
+    decimal PlannedSpending,
+    string? Warning,
     string? Notice);
 
 public record PlanIncomeDto(int CategoryId, string Name, string Icon, decimal? Expected);

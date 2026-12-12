@@ -269,3 +269,5 @@ Content-Type: application/json
 {
   "amount": 10000
 }
+### the plan answers also hold "plannedSpending" (total of the limits) and a "warning" when it is above
+### "availableToSpend" (only when an expected income is set); the plan is saved anyway

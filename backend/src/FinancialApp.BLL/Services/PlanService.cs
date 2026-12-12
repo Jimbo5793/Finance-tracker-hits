@@ -100,7 +100,7 @@ public class PlanService(
         }
 
         if (target > expected)
-            errors.Add(field, $"The savings target ({target:0.##}) is higher than the expected income ({expected:0.##}).");
+            errors.Add(field, $"The savings target ({Money.Format(target.Value)}) is higher than the expected income ({Money.Format(expected)}).");
     }
 
     public async Task<ServiceResult<PlanDto>> SaveAsync(int userId, string? month, SavePlanRequest request, CancellationToken ct = default)
@@ -172,9 +172,17 @@ public class PlanService(
 
         var expectedIncome = income.Sum(i => i.Expected ?? 0);
         var target = plan?.SavingsTarget;
+        var available = expectedIncome - (target ?? 0);
+        var plannedSpending = expenses.Sum(e => e.Planned ?? 0);
 
-        return new PlanDto(Months.ToText(month), currency, plan is not null, expenses,
-            income, expectedIncome, target, expectedIncome - (target ?? 0), f is null ? figures.Message : null);
+        // Without any expected income there is nothing to compare the limits with, so no warning.
+        string? warning = null;
+        if (income.Any(i => i.Expected is not null) && plannedSpending > available)
+            warning = $"The planned spending is {Money.Format(plannedSpending - available)} {currency} above what is available " +
+                      $"({Money.Format(available)} {currency}).";
+
+        return new PlanDto(Months.ToText(month), currency, plan is not null, expenses, income, expectedIncome, target,
+            available, plannedSpending, warning, f is null ? figures.Message : null);
     }
 
     private static PlanExpenseDto Expense(Category c, decimal? planned, decimal? spent)
