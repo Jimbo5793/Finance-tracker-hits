@@ -11,6 +11,8 @@ public class ExchangeRateService(
     TimeProvider time) : IExchangeRateService
 {
     public const int DefaultHistoryDays = 30;
+    /// <summary>The rule: a longer range is an error (it is not cut), so the answer never holds less than was asked for.</summary>
+    public const int MaxHistoryDays = 366;
 
     /// <summary>Largest value that fits the numeric(18,2) column.</summary>
     private const decimal MaxAmount = 9_999_999_999_999_999.99m;
@@ -71,6 +73,14 @@ public class ExchangeRateService(
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         var endDate = ValidateDate(end, "end", errors) ?? today;
         var startDate = ValidateDate(start, "start", errors) ?? endDate.AddDays(1 - DefaultHistoryDays);
+
+        if (!errors.Has("start") && !errors.Has("end"))
+        {
+            if (startDate > endDate)
+                errors.Add("start", $"The start ({startDate:yyyy-MM-dd}) must not be after the end ({endDate:yyyy-MM-dd}).");
+            else if (endDate.DayNumber - startDate.DayNumber + 1 > MaxHistoryDays)
+                errors.Add("end", $"The range can be at most {MaxHistoryDays} days.");
+        }
 
         if (errors.Any)
             return ServiceResult<RateHistoryDto>.Invalid(errors.ToDictionary());

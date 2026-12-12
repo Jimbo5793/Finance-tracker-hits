@@ -253,5 +253,9 @@ Authorization: Bearer <token>
 
 ### daily rates of a currency pair, newest first (start/end: yyyy-MM-dd, default the 30 days up to today)
 ### rule: from equal to to is 400 naming "to"; a currency not in the list: 400 naming the field
+### days without a rate are left out (no rates: empty list); start after end: 400 naming "start";
+### rule: more than 366 days is 400 naming "end" (the range is not cut)
+### days without a rate are left out (no rates: empty list); start after end: 400 naming "start";
+### rule: more than 366 days is 400 naming "end" (the range is not cut)
 GET http://localhost:5080/exchange-rates/history?from=EUR&to=RUB&start=2026-12-01&end=2026-12-05
 Authorization: Bearer <token>
