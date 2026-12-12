@@ -96,7 +96,7 @@ public class PlanTablesTests(ApiFactory api)
         var zero = await AddItemAsync(plan, transport, 0);
 
         var nulls = await api.QueryDbAsync(db => db.Database
-            .SqlQueryRaw<int>($"SELECT id AS \"Value\" FROM plan_items WHERE plan_id = {plan} AND amount IS NULL").ToListAsync());
+            .SqlQuery<int>($"SELECT id AS \"Value\" FROM plan_items WHERE plan_id = {plan} AND amount IS NULL").ToListAsync());
 
         Assert.Equal([empty], nulls);
         Assert.DoesNotContain(zero, nulls);
