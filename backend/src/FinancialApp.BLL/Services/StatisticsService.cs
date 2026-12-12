@@ -44,6 +44,18 @@ public class StatisticsService(
             converted.Where(o => o.Operation.Type == OperationTypes.Income).ToList()));
     }
 
+    public async Task<ServiceResult<MonthSummaryDto>> GetSummaryAsync(int userId, DateOnly month, CancellationToken ct = default)
+    {
+        var figures = await GetMonthFiguresAsync(userId, month, ct);
+        if (figures.Status != ResultStatus.Ok)
+            return new ServiceResult<MonthSummaryDto>(figures.Status, Message: figures.Message);
+
+        return ServiceResult<MonthSummaryDto>.Ok(ToSummary(figures.Value!));
+    }
+
+    public static MonthSummaryDto ToSummary(MonthFigures f) =>
+        new(Months.ToText(f.Month), f.Currency, f.TotalIncome, f.TotalExpenses, f.TotalIncome - f.TotalExpenses);
+
     public async Task<ServiceResult<MonthSpendingDto>> GetSpendingAsync(int userId, DateOnly month, CancellationToken ct = default)
     {
         var figures = await GetMonthFiguresAsync(userId, month, ct);

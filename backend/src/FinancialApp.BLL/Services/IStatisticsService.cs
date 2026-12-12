@@ -10,6 +10,9 @@ public interface IStatisticsService
     /// </summary>
     Task<ServiceResult<MonthFigures>> GetMonthFiguresAsync(int userId, DateOnly month, CancellationToken ct = default);
 
+    /// <summary>Income, expenses and the result of a month, in the primary currency. A month without operations: all 0.</summary>
+    Task<ServiceResult<MonthSummaryDto>> GetSummaryAsync(int userId, DateOnly month, CancellationToken ct = default);
+
     /// <summary>The spending of a month by category and subcategory, in the primary currency.</summary>
     Task<ServiceResult<MonthSpendingDto>> GetSpendingAsync(int userId, DateOnly month, CancellationToken ct = default);
 }

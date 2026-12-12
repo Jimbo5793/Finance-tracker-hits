@@ -31,6 +31,25 @@ public class StatisticsController(IStatisticsService service, TimeProvider time)
         return this.ToActionResult(await service.GetSpendingAsync(userId.Value, firstDay, ct));
     }
 
+    /// <summary>
+    /// Income, expenses and the result (income minus expenses) of a month (?month=yyyy-MM, default: the current month),
+    /// in the primary currency. Transfers are in neither. No operations: all 0. A wrong month: 400 naming "month".
+    /// </summary>
+    [HttpGet("summary")]
+    [ProducesResponseType<MonthSummaryDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<MonthSummaryDto>> GetSummary([FromQuery] string? month, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        if (!TryGetMonth(month, out var firstDay))
+            return this.ToActionResult(ServiceResult<MonthSummaryDto>.Invalid("month", Months.InvalidMessage(month)));
+
+        return this.ToActionResult(await service.GetSummaryAsync(userId.Value, firstDay, ct));
+    }
+
     private bool TryGetMonth(string? value, out DateOnly firstDay)
     {
         if (value is null)
