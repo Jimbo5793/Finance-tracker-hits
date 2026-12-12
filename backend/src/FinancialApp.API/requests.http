@@ -196,3 +196,8 @@ Content-Type: application/json
 ### a wallet whose currency has no rate: "total": null, and "notConverted" names the wallet
 GET http://localhost:5080/wallets/total
 Authorization: Bearer <token>
+
+### spending of a month by category and subcategory, in the primary currency (month: yyyy-MM, default this month)
+### no data: empty list and total 0; month=abc: 400 naming "month"; no primary currency or no rate: 409
+GET http://localhost:5080/statistics/spending?month=2026-12
+Authorization: Bearer <token>
