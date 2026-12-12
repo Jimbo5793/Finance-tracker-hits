@@ -20,6 +20,10 @@ public interface IOperationRepository
     Task UpdateWithAuditAsync(Operation old, Operation changed, int userId, CancellationToken ct = default);
     Task<IReadOnlyList<Operation>> GetForUserAsync(
         int userId, int? walletId, string? type, int limit, int offset, CancellationToken ct = default);
+    /// <summary>Incomes and expenses (no transfers) of the user dated from <paramref name="start"/> up to, not including, <paramref name="end"/>.</summary>
+    Task<IReadOnlyList<MonthOperation>> GetIncomesAndExpensesAsync(
+        int userId, DateOnly start, DateOnly end, CancellationToken ct = default);
+
     Task<IReadOnlyDictionary<int, string>> GetWalletCurrenciesAsync(
         int userId, IReadOnlyCollection<int> walletIds, CancellationToken ct = default);
 }

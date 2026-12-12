@@ -5,6 +5,7 @@ namespace FinancialApp.BLL.Services;
 /// <summary>
 /// Saved rates loaded once, so many amounts can be converted without a query each. Converts the same way as
 /// <see cref="CurrencyConverter"/>: with the newest day on or before the date on which both currencies have a rate.
+/// When no such day exists (an operation from before the first saved rates), the first later day with both rates is used.
 /// </summary>
 public class RateTable
 {
@@ -45,6 +46,10 @@ public class RateTable
             return null;
 
         foreach (var day in fromRates.Keys.Where(d => d <= date).Reverse())
+            if (toRates.TryGetValue(day, out var toRate))
+                return (fromRates[day], toRate);
+
+        foreach (var day in fromRates.Keys.Where(d => d > date))
             if (toRates.TryGetValue(day, out var toRate))
                 return (fromRates[day], toRate);
 

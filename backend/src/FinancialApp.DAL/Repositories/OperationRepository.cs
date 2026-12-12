@@ -147,6 +147,27 @@ public class OperationRepository(AppDbContext db) : IOperationRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<MonthOperation>> GetIncomesAndExpensesAsync(
+        int userId, DateOnly start, DateOnly end, CancellationToken ct = default)
+    {
+        var from = start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var to = end.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var rows = await db.Operations.AsNoTracking()
+            .Where(o => o.Wallet!.UserId == userId && o.Type != OperationTypes.Transfer
+                        && o.OccurredAt >= from && o.OccurredAt < to)
+            .Select(o => new
+            {
+                o.Id, o.Type, o.Amount, o.Wallet!.CurrencyCode, o.OccurredAt,
+                o.CategoryId, CategoryName = o.Category!.Name, CategoryIcon = o.Category.Icon,
+                o.SubcategoryId, SubcategoryName = o.Subcategory!.Name,
+            })
+            .ToListAsync(ct);
+
+        return rows.Select(r => new MonthOperation(r.Id, r.Type, r.Amount, r.CurrencyCode, DateOnly.FromDateTime(r.OccurredAt),
+            r.CategoryId, r.CategoryName, r.CategoryIcon, r.SubcategoryId, r.SubcategoryName)).ToList();
+    }
+
     public async Task<IReadOnlyDictionary<int, string>> GetWalletCurrenciesAsync(
         int userId, IReadOnlyCollection<int> walletIds, CancellationToken ct = default)
     {

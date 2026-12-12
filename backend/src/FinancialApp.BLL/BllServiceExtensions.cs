@@ -28,6 +28,7 @@ public static class BllServiceExtensions
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ISignupService, SignupService>();
         services.AddScoped<IUserSettingsService, UserSettingsService>();
+        services.AddScoped<IStatisticsService, StatisticsService>();
         return services;
     }
 }
