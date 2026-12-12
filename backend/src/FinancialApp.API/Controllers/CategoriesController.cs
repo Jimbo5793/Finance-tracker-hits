@@ -14,7 +14,7 @@ namespace FinancialApp.API.Controllers;
 public class CategoriesController(ICategoryService service) : ControllerBase
 {
     /// <summary>
-    /// Categories of the logged-in user, sorted by name. Empty list if they have none.
+    /// Categories of the logged-in user, in the user's order (new ones at the end). Empty list if they have none.
     /// ?kind=income or ?kind=expense returns only that kind; no kind returns all.
     /// Any other kind is a 400 naming the kind field.
     /// </summary>
@@ -55,6 +55,23 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result.Category);
     }
     
+    /// <summary>
+    /// Puts categories in a new order, { "categoryIds": [3, 1, 2] }. The listed ones take the places they already have,
+    /// so sending only the expense categories leaves the income ones where they are. 200 with the whole list in the new
+    /// order; 400 naming "categoryIds" for an id that is not the user's, twice, or an empty list (nothing changes).
+    /// </summary>
+    [HttpPut("order")]
+    [ProducesResponseType<IReadOnlyList<CategoryTreeDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IReadOnlyList<CategoryTreeDto>>> Reorder(
+        [FromBody, ValidateNever] ReorderCategoriesRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.ReorderAsync(userId.Value, request, ct));
+    }
+
     /// <summary>
     /// Renames a category, { "name": "Groceries" } (an "icon" can be sent too). Its operations keep their amounts and show
     /// the new name. 200 with the category, 400 naming "name" (empty, or another category of the same kind has it),

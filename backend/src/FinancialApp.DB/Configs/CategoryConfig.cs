@@ -25,6 +25,8 @@ public class CategoryConfig : IEntityTypeConfiguration<Category>
         b.Property(c => c.Kind).HasColumnName("kind").HasMaxLength(10).IsRequired()
             .HasDefaultValue(CategoryKinds.Expense);
 
+        b.Property(c => c.SortOrder).HasColumnName("sort_order");
+
         b.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(c => new { c.UserId, c.Kind, c.Name }).IsUnique().HasDatabaseName("ux_categories_user_kind_name");
     }

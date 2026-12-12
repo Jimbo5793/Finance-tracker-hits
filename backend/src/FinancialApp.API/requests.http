@@ -303,3 +303,14 @@ Content-Type: application/json
 ### used by operations or with subcategories: 409 with the count; another user's category: 404
 DELETE http://localhost:5080/categories/12000004
 Authorization: Bearer <token>
+
+### put categories in a new order (GET /categories returns this order; new categories go to the end)
+### the listed ones take the places they already have, so sending only the expense categories is fine
+### an id that is not the user's, twice, or an empty list: 400 naming "categoryIds"
+PUT http://localhost:5080/categories/order
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "categoryIds": [12000003, 12000001, 12000002]
+}

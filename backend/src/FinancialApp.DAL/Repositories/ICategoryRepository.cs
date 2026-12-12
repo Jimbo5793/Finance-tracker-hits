@@ -5,7 +5,7 @@ namespace FinancialApp.DAL.Repositories;
 public interface ICategoryRepository
 {
     /// <summary>
-    /// Main categories of one user with their subcategories, both sorted by name (case-insensitive).
+    /// Main categories of one user in the user's order, with their subcategories sorted by name (case-insensitive).
     /// A null kind means all kinds.
     /// </summary>
     Task<IReadOnlyList<Category>> GetByUserAsync(int userId, string? kind, CancellationToken ct = default);
@@ -27,6 +27,12 @@ public interface ICategoryRepository
     /// Throws <see cref="CategoryNameTakenException"/> if the user already has a category of this kind with this name.
     /// </summary>
     Task UpdateWithAuditAsync(Category old, string name, string icon, CancellationToken ct = default);
+
+    /// <summary>
+    /// Puts the listed categories (all of them the user's, each once) in this order, in the places they already take
+    /// in the list, with an audit log entry, in one transaction. The other categories keep their places.
+    /// </summary>
+    Task ReorderWithAuditAsync(int userId, IReadOnlyList<int> categoryIds, CancellationToken ct = default);
 
     /// <summary>How many operations use the category, and how many subcategories it has.</summary>
     Task<(int Operations, int Subcategories)> CountUsesAsync(int categoryId, CancellationToken ct = default);

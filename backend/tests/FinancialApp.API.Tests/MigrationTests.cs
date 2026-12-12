@@ -83,6 +83,32 @@ public class MigrationTests : IAsyncLifetime
         Assert.Equal("ck_plans_savings_target", e.ConstraintName);
     }
 
+    // --- T3FIN-233: order of categories ------------------------------------------------------------------------
+
+    [Fact]
+    public async Task AddCategorySortOrder_ExistingCategoriesGetTheOrderOfCreation_RollBack_AndRunAgain()
+    {
+        await using var db = Context();
+        await MigrateToAsync(db, "AddAuthTokenLastUsedAt");
+        var first = await ScalarAsync<int>("INSERT INTO users (email) VALUES ('first@test.local') RETURNING id");
+        var second = await ScalarAsync<int>("INSERT INTO users (email) VALUES ('second@test.local') RETURNING id");
+        foreach (var (user, name) in new[] { (first, "Rent"), (second, "Other"), (first, "Food"), (first, "Apples") })
+            await ScalarAsync<int>($"INSERT INTO categories (user_id, name, icon, kind) VALUES ({user}, '{name}', 'x', 'expense') RETURNING id");
+
+        await db.Database.MigrateAsync();
+        Assert.Equal("Rent=1,Food=2,Apples=3", await OrderAsync(first));
+        Assert.Equal("Other=1", await OrderAsync(second));
+
+        await MigrateToAsync(db, "AddAuthTokenLastUsedAt");
+        Assert.False(await ColumnExistsAsync("categories", "sort_order"));
+
+        await db.Database.MigrateAsync();
+        Assert.Equal("Rent=1,Food=2,Apples=3", await OrderAsync(first));
+    }
+
+    private Task<string> OrderAsync(int userId) => ScalarAsync<string>(
+        $"SELECT string_agg(name || '=' || sort_order, ',' ORDER BY sort_order) FROM categories WHERE user_id = {userId}");
+
     private async Task<bool> ColumnExistsAsync(string table, string column) =>
         await ScalarAsync<long>(
             $"SELECT count(*) FROM information_schema.columns WHERE table_name = '{table}' AND column_name = '{column}'") == 1;

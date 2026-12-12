@@ -12,8 +12,8 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
         await db.Categories.AsNoTracking()
             .Include(c => c.Subcategories.OrderBy(s => s.Name)) // citext, so "apple" comes before "Banana"
             .Where(c => c.UserId == userId && (kind == null || c.Kind == kind))
-            .OrderBy(c => c.Name)
-            .ThenBy(c => c.Kind) // the same name can exist once per kind
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.Id)
             .ToListAsync(ct);
 
     public Task<Category?> GetForUserAsync(int categoryId, int userId, CancellationToken ct = default) =>
@@ -35,6 +35,8 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
+        // A new category goes to the end of the user's list.
+        category.SortOrder = (await db.Categories.Where(c => c.UserId == category.UserId).MaxAsync(c => (int?)c.SortOrder, ct) ?? 0) + 1;
         db.Categories.Add(category);
         try
         {
@@ -99,6 +101,30 @@ public class CategoryRepository(AppDbContext db) : ICategoryRepository
         {
             throw new CategoryNameTakenException(name, old.Kind, e);
         }
+
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task ReorderWithAuditAsync(int userId, IReadOnlyList<int> categoryIds, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var rows = await db.Categories.Where(c => c.UserId == userId && categoryIds.Contains(c.Id)).ToListAsync(ct);
+        // The listed categories take the places they already have, in the sent order; the others keep theirs.
+        var places = rows.OrderBy(c => c.SortOrder).ThenBy(c => c.Id).Select(c => c.SortOrder).ToList();
+        var byId = rows.ToDictionary(c => c.Id);
+        for (var i = 0; i < categoryIds.Count; i++)
+            byId[categoryIds[i]].SortOrder = places[i];
+
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = userId,
+            Action = AuditActions.CategoriesReordered,
+            EntityType = "category",
+            EntityId = categoryIds[0],
+            Data = JsonSerializer.Serialize(new { CategoryIds = categoryIds }, JsonSerializerOptions.Web),
+        });
+        await db.SaveChangesAsync(ct);
 
         await tx.CommitAsync(ct);
     }

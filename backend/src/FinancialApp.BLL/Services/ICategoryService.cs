@@ -15,6 +15,13 @@ public interface ICategoryService
     Task<ServiceResult<CategoryDto>> UpdateAsync(int userId, int categoryId, UpdateCategoryRequest request, CancellationToken ct = default);
 
     /// <summary>
+    /// Puts the listed categories in the sent order. They take the places they already have in the list, so a list of only
+    /// the expense categories leaves the income categories where they are. Each must be the user's and appear once;
+    /// otherwise an error on "categoryIds" and nothing changes. Answers the whole list in the new order.
+    /// </summary>
+    Task<ServiceResult<IReadOnlyList<CategoryTreeDto>>> ReorderAsync(int userId, ReorderCategoriesRequest request, CancellationToken ct = default);
+
+    /// <summary>
     /// Deletes a category that no operation uses and that has no subcategories; it is gone from the list and from the plans.
     /// Otherwise refused with the reason (how many operations or subcategories), and it stays. Another user's: not found.
     /// </summary>

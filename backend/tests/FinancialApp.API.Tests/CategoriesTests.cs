@@ -264,7 +264,7 @@ public class CategoriesTests(ApiFactory api)
         await CreateAsync(userId, """{ "name": "Transport", "icon": "🚌", "kind": "expense" }""");
 
         var income = await GetAsync(userId, "?kind=income");
-        Assert.Equal(["Gifts", "Salary"], income.Select(c => c.Name));
+        Assert.Equal(["Salary", "Gifts"], income.Select(c => c.Name));
         Assert.All(income, c => Assert.Equal("income", c.Kind));
 
         var expense = await GetAsync(userId, "?kind=expense");
@@ -286,7 +286,7 @@ public class CategoriesTests(ApiFactory api)
     }
 
     [Fact]
-    public async Task Get_ReturnsAllCategories_SortedByName()
+    public async Task Get_ReturnsAllCategories_InTheOrderTheyWereCreated()
     {
         var userId = await api.CreateUserAsync();
         await CreateAsync(userId, """{ "name": "Rent", "icon": "🏠", "kind": "expense" }""");
@@ -295,15 +295,15 @@ public class CategoriesTests(ApiFactory api)
 
         var list = await GetAsync(userId, "");
 
-        // by name only, not grouped by kind
-        Assert.Equal(["Bonus", "Food", "Rent"], list.Select(c => c.Name));
-        Assert.Equal(["🎉", "🍔", "🏠"], list.Select(c => c.Icon));
-        Assert.Equal(["income", "expense", "expense"], list.Select(c => c.Kind));
+        // the user's order (T3FIN-233): new categories at the end, not grouped by kind
+        Assert.Equal(["Rent", "Bonus", "Food"], list.Select(c => c.Name));
+        Assert.Equal(["🏠", "🎉", "🍔"], list.Select(c => c.Icon));
+        Assert.Equal(["expense", "income", "expense"], list.Select(c => c.Kind));
         Assert.All(list, c => Assert.True(c.Id > 0));
     }
 
     [Fact]
-    public async Task Get_SortsByNameIgnoringCase()
+    public async Task Get_KeepsTheOrderOfCreation_NotTheName()
     {
         var userId = await api.CreateUserAsync();
         await CreateAsync(userId, """{ "name": "banana", "icon": "🍌", "kind": "expense" }""");
@@ -312,7 +312,7 @@ public class CategoriesTests(ApiFactory api)
 
         var list = await GetAsync(userId, "");
 
-        Assert.Equal(["apple", "banana", "Cherry"], list.Select(c => c.Name));
+        Assert.Equal(["banana", "Cherry", "apple"], list.Select(c => c.Name));
     }
 
     [Fact]

@@ -98,6 +98,36 @@ public class CategoryService(ICategoryRepository categories) : ICategoryService
         return ServiceResult<CategoryDto>.Ok(new CategoryDto(category.Id, name!, icon!, category.Kind));
     }
 
+    public async Task<ServiceResult<IReadOnlyList<CategoryTreeDto>>> ReorderAsync(
+        int userId, ReorderCategoriesRequest request, CancellationToken ct = default)
+    {
+        const string field = "categoryIds";
+        if (request.CategoryIds is not { ValueKind: JsonValueKind.Array } array || array.GetArrayLength() == 0)
+            return ServiceResult<IReadOnlyList<CategoryTreeDto>>.Invalid(field, "Send the category ids in the new order, as a list.");
+
+        var own = (await categories.GetByUserAsync(userId, null, ct)).Select(c => c.Id).ToHashSet();
+        var ids = new List<int>();
+        var errors = new FieldErrors();
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var id))
+                errors.Add(field, "Every category id must be a whole number.");
+            else if (!own.Contains(id))
+                errors.Add(field, $"Category {id} not found.");
+            else if (ids.Contains(id))
+                errors.Add(field, $"Category {id} is in the list twice.");
+            else
+                ids.Add(id);
+        }
+        if (errors.Any)
+            return ServiceResult<IReadOnlyList<CategoryTreeDto>>.Invalid(errors.ToDictionary());
+
+        await categories.ReorderWithAuditAsync(userId, ids, ct);
+
+        var list = await categories.GetByUserAsync(userId, null, ct);
+        return ServiceResult<IReadOnlyList<CategoryTreeDto>>.Ok(list.Select(ToTree).ToList());
+    }
+
     public async Task<ServiceResult<bool>> DeleteAsync(int userId, int categoryId, CancellationToken ct = default)
     {
         var category = await categories.GetForUserAsync(categoryId, userId, ct);
