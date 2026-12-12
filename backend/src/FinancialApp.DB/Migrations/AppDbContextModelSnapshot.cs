@@ -600,6 +600,11 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("PrimaryCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("primary_currency");
+
                     b.Property<string>("Username")
                         .HasColumnType("citext")
                         .HasColumnName("username");
@@ -608,6 +613,8 @@ namespace FinancialApp.DB.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("PrimaryCurrency");
 
                     b.HasIndex("Username")
                         .IsUnique()
@@ -776,6 +783,14 @@ namespace FinancialApp.DB.Migrations
                         .IsRequired();
 
                     b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.User", b =>
+                {
+                    b.HasOne("FinancialApp.DB.Entities.Currency", null)
+                        .WithMany()
+                        .HasForeignKey("PrimaryCurrency")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("FinancialApp.DB.Entities.Wallet", b =>

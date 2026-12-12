@@ -20,6 +20,8 @@ public class UserConfig : IEntityTypeConfiguration<User>
         b.Property(u => u.Email).HasColumnName("email").HasColumnType("citext").IsRequired();
         b.Property(u => u.Username).HasColumnName("username").HasColumnType("citext");
         b.Property(u => u.PasswordHash).HasColumnName("password_hash");
+        b.Property(u => u.PrimaryCurrency).HasColumnName("primary_currency").HasMaxLength(3);
+        b.HasOne<Currency>().WithMany().HasForeignKey(u => u.PrimaryCurrency).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(u => u.Email).IsUnique();
         b.HasIndex(u => u.Username).IsUnique().HasDatabaseName("ux_users_username");
         b.Property(u => u.CreatedAt).HasColumnName("created_at")

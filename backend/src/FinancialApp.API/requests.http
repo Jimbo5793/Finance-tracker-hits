@@ -176,3 +176,17 @@ Content-Type: application/json
 ### previous month: 409 "Operations of previous months cannot be changed."; another user's operation: 404
 DELETE http://localhost:5080/operations/13000001
 Authorization: Bearer <token>
+
+### primary currency of the logged-in user: { "primaryCurrency": null } until one is chosen
+GET http://localhost:5080/users/me/primary-currency
+Authorization: Bearer <token>
+
+### set the primary currency (200); empty or not in the currency list: 400 naming "primaryCurrency"
+### operations and wallet balances keep their own currencies
+PUT http://localhost:5080/users/me/primary-currency
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "primaryCurrency": "RUB"
+}
