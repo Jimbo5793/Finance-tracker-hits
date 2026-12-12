@@ -236,3 +236,13 @@ Content-Type: application/json
 {
   "amount": 50000
 }
+
+### rename a wallet and/or change its currency; a value that is not sent stays
+### a name the user already has (in any case): 400 naming "name"; currency of a wallet with operations: 409
+PUT http://localhost:5080/wallets/11000001
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Main card"
+}

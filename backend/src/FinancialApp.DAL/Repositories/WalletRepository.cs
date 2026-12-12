@@ -27,6 +27,48 @@ public class WalletRepository(AppDbContext db) : IWalletRepository
     public Task<bool> ExistsForUserAsync(int walletId, int userId, CancellationToken ct = default) =>
         db.Wallets.AnyAsync(w => w.Id == walletId && w.UserId == userId, ct);
 
+    public Task<Wallet?> GetForUserAsync(int walletId, int userId, CancellationToken ct = default) =>
+        db.Wallets.AsNoTracking().FirstOrDefaultAsync(w => w.Id == walletId && w.UserId == userId, ct);
+
+    public Task<int> CountOperationsAsync(int walletId, CancellationToken ct = default) =>
+        db.Operations.CountAsync(o => o.WalletId == walletId || o.ToWalletId == walletId, ct);
+
+    public async Task UpdateWithAuditAsync(Wallet old, string name, string currency, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var row = await db.Wallets.SingleAsync(w => w.Id == old.Id, ct);
+        row.Name = name;
+        row.CurrencyCode = currency;
+
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            UserId = old.UserId,
+            Action = AuditActions.WalletUpdated,
+            EntityType = "wallet",
+            EntityId = old.Id,
+            Data = JsonSerializer.Serialize(new
+            {
+                Old = new { old.Name, Currency = old.CurrencyCode },
+                New = new { Name = name, Currency = currency },
+            }, JsonSerializerOptions.Web),
+        });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+                                          {
+                                              SqlState: PostgresErrorCodes.UniqueViolation,
+                                              ConstraintName: "ux_wallets_user_name"
+                                          })
+        {
+            throw new WalletNameTakenException(name, e);
+        }
+
+        await tx.CommitAsync(ct);
+    }
+
     public async Task CreateWithAuditAsync(Wallet wallet, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

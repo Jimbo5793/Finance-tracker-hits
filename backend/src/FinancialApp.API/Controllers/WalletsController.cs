@@ -40,6 +40,24 @@ public class WalletsController(IWalletService service) : ControllerBase
     }
 
     /// <summary>
+    /// Renames a wallet and/or changes its currency, e.g. { "name": "Main card" }. A value that is not sent stays.
+    /// 200 with the wallet (same balance and operations), 400 naming the field (a name the user already has, in any case),
+    /// 404 for a wallet that is not the user's, 409 when the currency of a wallet with operations would change.
+    /// </summary>
+    [HttpPut("{id:int}")]
+    [ProducesResponseType<WalletDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<WalletDto>> Update(int id, [FromBody, ValidateNever] UpdateWalletRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.UpdateAsync(userId.Value, id, request, ct));
+    }
+
+    /// <summary>
     /// Creates a wallet for the logged-in user. 201 with the new wallet,
     /// or 400 with an "errors" object naming each wrong field. Nothing is saved on 400.
     /// </summary>

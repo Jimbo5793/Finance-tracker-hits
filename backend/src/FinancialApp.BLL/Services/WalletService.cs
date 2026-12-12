@@ -104,6 +104,64 @@ public class WalletService(
             new WalletDto(wallet.Id, wallet.Name, wallet.Type, wallet.CurrencyCode, balanceById[wallet.Id]));
     }
 
+    public const string NotFoundMessage = "Wallet not found.";
+
+    public async Task<ServiceResult<WalletDto>> UpdateAsync(
+        int userId, int walletId, UpdateWalletRequest request, CancellationToken ct = default)
+    {
+        var wallet = await wallets.GetForUserAsync(walletId, userId, ct);
+        if (wallet is null)
+            return ServiceResult<WalletDto>.NotFound(NotFoundMessage);
+
+        var errors = new FieldErrors();
+        var name = wallet.Name;
+        if (request.Name is not null)
+        {
+            name = request.Name.Trim();
+            var others = (await wallets.GetNamesAsync(userId, ct))
+                .Where(n => !string.Equals(n, wallet.Name, StringComparison.OrdinalIgnoreCase))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (name.Length == 0)
+                errors.Add("name", "Name cannot be empty.");
+            else if (name.Length > MaxNameLength)
+                errors.Add("name", $"Name can be at most {MaxNameLength} characters.");
+            else if (others.Contains(name))
+                errors.Add("name", NameTakenMessage(name));
+        }
+
+        var currency = wallet.CurrencyCode;
+        if (request.Currency is not null)
+            currency = await ValidateCurrencyAsync(request.Currency, errors.Add, ct) ?? wallet.CurrencyCode;
+
+        if (errors.Any)
+            return ServiceResult<WalletDto>.Invalid(errors.ToDictionary());
+
+        if (currency != wallet.CurrencyCode)
+        {
+            var count = await wallets.CountOperationsAsync(wallet.Id, ct);
+            if (count > 0)
+                return ServiceResult<WalletDto>.Refused(
+                    $"The currency of \"{wallet.Name}\" cannot be changed because the wallet has {Operations(count)}. " +
+                    "Its amounts are in " + wallet.CurrencyCode + ".");
+        }
+
+        try
+        {
+            await wallets.UpdateWithAuditAsync(wallet, name, currency, ct);
+        }
+        catch (WalletNameTakenException)
+        {
+            return ServiceResult<WalletDto>.Invalid("name", NameTakenMessage(name));
+        }
+
+        wallet.Name = name;
+        wallet.CurrencyCode = currency;
+        var balanceById = await balances.GetBalancesAsync([wallet], ct);
+        return ServiceResult<WalletDto>.Ok(new WalletDto(wallet.Id, wallet.Name, wallet.Type, wallet.CurrencyCode, balanceById[wallet.Id]));
+    }
+
+    private static string Operations(int count) => count == 1 ? "1 operation" : $"{count} operations";
+
     private static string? ValidateType(string? value, Action<string, string> fail)
     {
         var allowed = string.Join(", ", WalletTypes.All);

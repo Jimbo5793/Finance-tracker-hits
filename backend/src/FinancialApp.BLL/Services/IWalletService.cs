@@ -12,5 +12,11 @@ public interface IWalletService
     /// </summary>
     Task<ServiceResult<WalletTotalDto>> GetTotalAsync(int userId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Renames the wallet and/or changes its currency. Another user's wallet: not found. A name the user already has
+    /// (in any case) is an error on "name". The currency of a wallet with operations cannot change (refused, with the reason).
+    /// </summary>
+    Task<ServiceResult<WalletDto>> UpdateAsync(int userId, int walletId, UpdateWalletRequest request, CancellationToken ct = default);
+
     Task<CreateWalletResult> CreateAsync(int userId, CreateWalletRequest request, CancellationToken ct = default);
 }

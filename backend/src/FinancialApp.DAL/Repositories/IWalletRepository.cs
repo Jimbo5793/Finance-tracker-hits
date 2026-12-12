@@ -13,6 +13,18 @@ public interface IWalletRepository
     /// <summary>True only if the wallet exists and belongs to this user.</summary>
     Task<bool> ExistsForUserAsync(int walletId, int userId, CancellationToken ct = default);
 
+    /// <summary>The wallet if it belongs to this user, otherwise null.</summary>
+    Task<Wallet?> GetForUserAsync(int walletId, int userId, CancellationToken ct = default);
+
+    /// <summary>Operations of the wallet, counting transfers it sent and transfers it received.</summary>
+    Task<int> CountOperationsAsync(int walletId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Saves the new name and currency with an audit log entry holding the old and the new values, in one transaction.
+    /// Throws <see cref="WalletNameTakenException"/> if the user already has a wallet with that name.
+    /// </summary>
+    Task UpdateWithAuditAsync(Wallet old, string name, string currency, CancellationToken ct = default);
+
     /// <summary>
     /// Saves the wallet and its audit log entry in one transaction: either both are saved or neither.
     /// Throws <see cref="WalletNameTakenException"/> if the name is already used by this user.
