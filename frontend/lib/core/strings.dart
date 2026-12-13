@@ -341,4 +341,8 @@ class AppStrings {
   static const loginWrongCredentials = 'Incorrect email or password.';
   static const loginUnavailable =
       'Could not reach the server. Please try again.';
+  static const sessionExpiredTitle = 'Your session has timed out';
+  static const sessionExpiredMessage =
+    'Recent changes are not saved\nPlease login again to continue';
+  static const sessionExpiredOk = 'OK';
 }

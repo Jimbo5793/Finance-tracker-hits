@@ -21,12 +21,14 @@ GoRouter buildRouter({
   required WalletRepository wallets,
   required OperationRepository operations,
   required CategoryRepository categories,
+  required GlobalKey<NavigatorState> navigatorKey,
 }) {
   final shell = ShellController();
 
   return GoRouter(
     initialLocation: '/wallets',
     // Signing in or out re-runs the redirect below.
+    navigatorKey: navigatorKey,
     refreshListenable: session,
     redirect: (context, state) {
       // Pages a visitor without a login may open.

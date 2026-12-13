@@ -11,6 +11,7 @@ import 'data/authorized_client.dart';
 import 'data/category_repository.dart';
 import 'data/operation_repository.dart';
 import 'data/wallet_repository.dart';
+import 'data/session_expiry.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ Future<void> main() async {
 
 class FinanceTrackerApp extends StatefulWidget {
   final AuthSession session;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   /// Tests pass their own repositories (with a mock HTTP client).
   final AuthRepository? authRepository;
@@ -32,6 +34,7 @@ class FinanceTrackerApp extends StatefulWidget {
   const FinanceTrackerApp({
     super.key,
     required this.session,
+    this.navigatorKey,
     this.authRepository,
     this.repository,
     this.operationRepository,
@@ -59,13 +62,17 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
 
     // A 401 to a request that carried our token means the login is no longer
     // valid, so the user is signed out and sent to the login screen.
+    final navigatorKey = widget.navigatorKey ?? GlobalKey<NavigatorState>();
+    final expiry = SessionExpiry(session: session, navigatorKey: navigatorKey);
+    
     final client = AuthorizedClient(
       http.Client(),
-      onUnauthorized: session.signOut,
+      onUnauthorized: expiry.onUnauthorized,
     );
 
     _router = buildRouter(
       session: session,
+      navigatorKey: navigatorKey,
       auth:
           widget.authRepository ??
           AuthRepository(baseUrl: baseUrl),
