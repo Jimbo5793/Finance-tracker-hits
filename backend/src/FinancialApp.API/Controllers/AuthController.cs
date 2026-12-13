@@ -41,12 +41,6 @@ public class AuthController(IAuthService auth, ISignupService signup, IPasswordR
         }
     }
     
-    /// <summary>
-    /// Sends a 6-digit verification code to the email and saves a pending sign-up (email, username,
-    /// hashed password, hashed code) that expires in 10 minutes.
-    /// 202 when the email was sent, 400 naming each wrong field, 503 when the email could not be sent
-    /// (then nothing is saved).
-    /// </summary>
     [HttpPost("signup")]
     [AllowAnonymous]
     [ProducesResponseType<SignupResponse>(StatusCodes.Status202Accepted)]
@@ -76,12 +70,7 @@ public class AuthController(IAuthService auth, ISignupService signup, IPasswordR
                     new { title = "Could not send the email. Try again." });
         }
     }
-
-    /// <summary>
-    /// Checks the emailed code. 201 with the new user (who can log in now), 400 when the code is wrong
-    /// (with "triesLeft"; after 5 wrong codes the sign-up is deleted) or the username/email was taken meanwhile,
-    /// 410 when the code has expired, 404 "Sign up again." when there is no pending sign-up for the email.
-    /// </summary>
+    
     [HttpPost("verify")]
     [AllowAnonymous]
     [ProducesResponseType<VerifiedUserDto>(StatusCodes.Status201Created)]
@@ -149,6 +138,45 @@ public class AuthController(IAuthService auth, ISignupService signup, IPasswordR
             default:
                 return StatusCode(StatusCodes.Status503ServiceUnavailable,
                     new { title = "Could not send the email. Try again." });
+        }
+    }
+    
+    [HttpPost("password-reset/confirm")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public async Task<IActionResult> ConfirmPasswordReset(
+        [FromBody, ValidateNever] ConfirmPasswordResetRequest request, CancellationToken ct)
+    {
+        var result = await passwordReset.ConfirmAsync(request, ct);
+
+        switch (result.Outcome)
+        {
+            case ConfirmResetOutcome.CodeAccepted or ConfirmResetOutcome.PasswordChanged:
+                return Ok(new { message = result.Message });
+
+            case ConfirmResetOutcome.Invalid or ConfirmResetOutcome.WrongCode:
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var (field, messages) in result.Errors!)
+                foreach (var message in messages)
+                    modelState.AddModelError(field, message);
+                var problem = ProblemDetailsFactory.CreateValidationProblemDetails(HttpContext, modelState);
+                if (result.TriesLeft is not null)
+                    problem.Extensions["triesLeft"] = result.TriesLeft;
+                return BadRequest(problem);
+            }
+
+            case ConfirmResetOutcome.Expired:
+                return StatusCode(StatusCodes.Status410Gone, new { title = "Entered recovery code was expired." });
+
+            case ConfirmResetOutcome.AlreadyUsed:
+                return StatusCode(StatusCodes.Status410Gone, new { title = "Entered recovery code was already used." });
+
+            default:
+                return NotFound(new { title = "Request a new code." });
         }
     }
 

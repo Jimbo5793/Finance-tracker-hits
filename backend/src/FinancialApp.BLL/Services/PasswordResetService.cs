@@ -58,6 +58,66 @@ public class PasswordResetService(
             $"We sent a 6-digit recovery code to {user.Email}. It is valid for {CodeLifetime.TotalMinutes:0} minutes.",
             user.Email, expiresAt));
     }
+    
+        public const string InvalidCodeMessage = "Invalid recovery code.";
+
+    public async Task<ConfirmPasswordResetResult> ConfirmAsync(
+        ConfirmPasswordResetRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var address = request.Email?.Trim();
+        if (string.IsNullOrEmpty(address))
+            errors["email"] = ["Email is required."];
+        var code = request.Code?.Trim();
+        if (string.IsNullOrEmpty(code))
+            errors["code"] = ["Code is required."];
+        else if (code.Length != 6 || !code.All(char.IsAsciiDigit))
+            errors["code"] = ["The code has 6 digits."];
+        if (errors.Count > 0)
+            return ConfirmPasswordResetResult.Invalid(errors);
+
+        var saved = await codes.FindByEmailAsync(address!, ct);
+        if (saved is null || saved.FailedAttempts >= PasswordResetCode.MaxFailedAttempts)
+            return ConfirmPasswordResetResult.NoRequest();
+
+        if (saved.UsedAt is not null)
+            return ConfirmPasswordResetResult.AlreadyUsed();
+
+        if (saved.ExpiresAt <= time.GetUtcNow().UtcDateTime)
+            return ConfirmPasswordResetResult.Expired();
+
+        if (hasher.VerifyHashedPassword(new User(), saved.CodeHash, code!) == PasswordVerificationResult.Failed)
+        {
+            var failed = await codes.AddFailedAttemptAsync(saved.Id, ct);
+            var left = Math.Max(0, PasswordResetCode.MaxFailedAttempts - failed);
+            logger.LogInformation("Wrong recovery code; {TriesLeft} tries left.", left);
+            if (left > 0)
+                return ConfirmPasswordResetResult.WrongCode(left,
+                    $"{InvalidCodeMessage} {left} {(left == 1 ? "try" : "tries")} left.");
+
+            await codes.DeleteAsync(saved.Id, ct);
+            return ConfirmPasswordResetResult.WrongCode(0, $"{InvalidCodeMessage} No tries left. Request a new code.");
+        }
+
+        if (request.NewPassword is null)
+            return ConfirmPasswordResetResult.CodeAccepted();
+
+        SignupService.ValidatePassword(request.NewPassword, errors, "newPassword");
+        if (errors.Count > 0)
+            return ConfirmPasswordResetResult.Invalid(errors);
+
+        var user = await users.FindByLoginAsync(saved.Email, ct);
+        if (user is null)
+            return ConfirmPasswordResetResult.NoRequest();
+
+        var done = await codes.CompleteAsync(saved, hasher.HashPassword(user, request.NewPassword),
+            time.GetUtcNow().UtcDateTime, ct);
+        if (!done)
+            return ConfirmPasswordResetResult.AlreadyUsed();
+
+        logger.LogInformation("Password reset for user {UserId}.", user.Id);
+        return ConfirmPasswordResetResult.PasswordChanged();
+    }
 
     public static string EmailBody(string code) =>
         $"""

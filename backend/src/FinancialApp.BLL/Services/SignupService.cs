@@ -175,15 +175,15 @@ public class SignupService(
         return null;
     }
 
-    private static void ValidatePassword(string? value, Dictionary<string, string[]> errors)
+    internal static void ValidatePassword(string? value, Dictionary<string, string[]> errors, string field = "password")
     {
         if (string.IsNullOrEmpty(value))
-            errors["password"] = ["Password is required."];
+            errors[field] = ["Password is required."];
         else if (value.Length < MinPasswordLength)
-            errors["password"] = [$"Password must be at least {MinPasswordLength} characters."];
+            errors[field] = [$"Password must be at least {MinPasswordLength} characters."];
         else if (value.Length > MaxPasswordLength)
-            errors["password"] = [$"Password can be at most {MaxPasswordLength} characters."];
+            errors[field] = [$"Password can be at most {MaxPasswordLength} characters."];
         else if (value.All(char.IsLetter))
-            errors["password"] = ["Password must contain at least one digit or symbol."];
+            errors[field] = ["Password must contain at least one digit or symbol."];
     }
 }

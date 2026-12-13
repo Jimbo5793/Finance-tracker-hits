@@ -18,4 +18,5 @@ public static class AuditActions
     public const string PlanUpdated = "plan.updated";
     public const string PlanCreated = "plan.created";
     public const string PlanConfirmed = "plan.confirmed";
+    public const string PasswordReset = "user.password_reset";
 }
