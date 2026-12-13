@@ -19,4 +19,7 @@ public static class AuditActions
     public const string PlanCreated = "plan.created";
     public const string PlanConfirmed = "plan.confirmed";
     public const string PasswordReset = "user.password_reset";
+    public const string RecurringCreated = "recurring.created";
+    public const string RecurringDeleted = "recurring.deleted";
+    public const string RecurringActiveChanged = "recurring.active_changed";
 }

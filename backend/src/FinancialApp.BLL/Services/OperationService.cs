@@ -79,20 +79,14 @@ public class OperationService(
         if (months.IsClosed(DateOnly.FromDateTime(operation.OccurredAt)))
             return DeleteOperationResult.NotDeletable(PreviousMonthMessage);
 
-        // Balances are calculated from the operations, so both wallets of a transfer are right again at once.
         return await operations.DeleteWithAuditAsync(operation, userId, ct)
             ? DeleteOperationResult.Deleted()
-            : DeleteOperationResult.NotFound(); // deleted by a parallel request
+            : DeleteOperationResult.NotFound();
     }
 
     public async Task<OperationDto?> GetByIdAsync(int userId, int id, CancellationToken ct = default) =>
         await operations.GetForUserAsync(id, userId, ct) is { } operation ? ToDto(operation) : null;
 
-    /// <summary>
-    /// Checks an income or expense the way POST and PUT /operations do. Returns the operation (not saved, no id)
-    /// or the errors per field. <paramref name="defaultType"/> and <paramref name="defaultDate"/> (null: today)
-    /// are used when the request has no type or date. Whether the wallet is the user's is checked by the caller.
-    /// </summary>
     private async Task<(Operation? Operation, Dictionary<string, string[]> Errors)> ValidateAsync(
         int userId, CreateOperationRequest request, string defaultType, DateOnly? defaultDate, CancellationToken ct)
     {
@@ -118,7 +112,7 @@ public class OperationService(
         var subcategoryMandatory = false;
         if (!errors.ContainsKey("categoryId") && !errors.ContainsKey("subcategoryId"))
             (categoryId, subcategoryId, subcategoryMandatory) =
-                await ResolveCategoryAsync(categoryId, subcategoryId, type, userId, Fail, ct);
+                await ResolveCategoryAsync(categories, categoryId, subcategoryId, type, userId, Fail, ct);
 
         var mandatory = ValidateMandatory(request.Mandatory, type, subcategoryMandatory, Fail);
 
@@ -273,13 +267,13 @@ public class OperationService(
         return GetOperationsResult.Found(list.Select(ToDto).ToList());
     }
 
-    private static bool HasValue(JsonElement? value) =>
+    internal static bool HasValue(JsonElement? value) =>
         value is not null && value.Value.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
 
     private static Dictionary<string, string[]> ToArrays(Dictionary<string, List<string>> errors) =>
         errors.ToDictionary(e => e.Key, e => e.Value.ToArray());
 
-    private static int? ValidateWalletId(JsonElement? value, string field, string label, Action<string, string> fail)
+    internal static int? ValidateWalletId(JsonElement? value, string field, string label, Action<string, string> fail)
     {
         if (!HasValue(value))
         {
@@ -324,7 +318,7 @@ public class OperationService(
         return type;
     }
 
-    private static string? ValidateTitle(string? value, Action<string, string> fail)
+    internal static string? ValidateTitle(string? value, Action<string, string> fail)
     {
         if (string.IsNullOrEmpty(value))
         {
@@ -348,7 +342,7 @@ public class OperationService(
         return title;
     }
 
-    private static decimal ValidateAmount(JsonElement? value, Action<string, string> fail)
+    internal static decimal ValidateAmount(JsonElement? value, Action<string, string> fail)
     {
         if (!HasValue(value))
         {
@@ -392,7 +386,7 @@ public class OperationService(
         return date;
     }
 
-    private static int? ValidateOptionalId(JsonElement? value, string field, string label, Action<string, string> fail)
+    internal static int? ValidateOptionalId(JsonElement? value, string field, string label, Action<string, string> fail)
     {
         if (!HasValue(value))
             return null;
@@ -406,8 +400,9 @@ public class OperationService(
         return id;
     }
     
-    private async Task<(int? CategoryId, int? SubcategoryId, bool SubcategoryMandatory)> ResolveCategoryAsync(
-        int? categoryId, int? subcategoryId, string? type, int userId, Action<string, string> fail, CancellationToken ct)
+    internal static async Task<(int? CategoryId, int? SubcategoryId, bool SubcategoryMandatory)> ResolveCategoryAsync(
+        ICategoryRepository categories, int? categoryId, int? subcategoryId, string? type, int userId,
+        Action<string, string> fail, CancellationToken ct)
     {
         if (subcategoryId is not null)
         {
@@ -443,7 +438,7 @@ public class OperationService(
         return (categoryId, null, false);
     }
     
-    private static bool? ValidateMandatory(
+    internal static bool? ValidateMandatory(
         JsonElement? value, string? type, bool subcategoryDefault, Action<string, string> fail)
     {
         bool? flag;
@@ -473,7 +468,7 @@ public class OperationService(
         return flag ?? subcategoryDefault;
     }
 
-    private static string? ValidateComment(string? value, Action<string, string> fail)
+    internal static string? ValidateComment(string? value, Action<string, string> fail)
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
