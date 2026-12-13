@@ -87,6 +87,7 @@ GoRouter buildRouter({
                 repository: wallets,
                 operationRepository: operations,
                 categoryRepository: categories,
+                settings: settings,
               ),
             ),
           ),

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/currency.dart';
 import '../models/wallet.dart';
+import '../models/wallet_total.dart';
 
 class WalletLoadException implements Exception {
   final String message;
@@ -24,6 +25,10 @@ class CurrencyLoadException implements Exception {
 class CreateWalletException implements Exception {
   final Map<String, List<String>> fieldErrors;
   const CreateWalletException([this.fieldErrors = const {}]);
+}
+
+class WalletTotalException implements Exception {
+  const WalletTotalException();
 }
 
 class WalletRepository {
@@ -70,7 +75,28 @@ class WalletRepository {
       throw WalletLoadException(e.toString());
     }
   }
+  
+  /// GET /wallets/total. Null when the user has no main currency yet (409).
+  /// [WalletTotal.total] is null when a wallet has no rate.
+  Future<WalletTotal?> getTotal() async {
+    try {
+      final response = await _client
+          .get(Uri.parse('$baseUrl/wallets/total'), headers: await _headers())
+          .timeout(_timeout);
 
+      if (response.statusCode == 409) return null;
+      if (response.statusCode != 200) throw const WalletTotalException();
+
+      return WalletTotal.fromJson(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+    } on WalletTotalException {
+      rethrow;
+    } catch (e) {
+      debugPrint('Total load failed: $e');
+      throw const WalletTotalException();
+    }
+  }
   /// GET /currencies
   Future<List<Currency>> getCurrencies() async {
     try {

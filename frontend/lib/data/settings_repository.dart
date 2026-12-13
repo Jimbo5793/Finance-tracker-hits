@@ -93,10 +93,17 @@ class SettingsRepository {
 
   /// GET /exchange-rates/convert for 1 [from]. Null when the backend has no
   /// rate for the pair (it answers 400). Throws on anything else.
-  Future<ConversionPreview?> getRate(String from, String to) async {
+  Future<ConversionPreview?> getRate(
+    String from,
+    String to, {
+    double amount = 1,
+  }) async {
     final response = await _run(
       () async => _client.get(
-        Uri.parse('$baseUrl/exchange-rates/convert?from=$from&to=$to&amount=1'),
+        Uri.parse(
+          '$baseUrl/exchange-rates/convert?from=$from&to=$to'
+          '&amount=${amount.toStringAsFixed(2)}',
+        ),
         headers: await _headers(),
       ),
     );

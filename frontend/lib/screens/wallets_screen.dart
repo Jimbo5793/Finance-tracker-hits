@@ -6,14 +6,20 @@ import 'package:go_router/go_router.dart';
 import '../core/colors.dart';
 import '../core/strings.dart';
 import '../data/wallet_repository.dart';
+import '../models/currency.dart';
 import '../models/wallet.dart';
+import '../models/wallet_total.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/state_panel.dart';
+import '../widgets/total_balance_card.dart';
 import '../widgets/wallet_card.dart';
 import '../widgets/wallet_card_skeleton.dart';
 import '../data/category_repository.dart';
 import '../data/operation_repository.dart';
+import '../data/primary_currency_defaulter.dart';
+import '../data/settings_repository.dart';
+import '../data/total_breakdown.dart';
 import '../widgets/secondary_button.dart';
 import 'record_expense_dialog.dart';
 import 'record_income_dialog.dart';
@@ -21,16 +27,26 @@ import 'create_wallet_dialog.dart';
 
 enum _LoadState { loading, error, empty, loaded }
 
+/// The total card loads after the wallets and never blocks them.
+/// hidden: no main currency (the total endpoint answers 409), or nothing loaded yet.
+enum _TotalState { hidden, loading, error, loaded }
+
 class WalletsScreen extends StatefulWidget {
   final WalletRepository repository;
   final OperationRepository operationRepository;
   final CategoryRepository categoryRepository;
+
+  /// Used to give a user without a main currency the one of their first
+  /// wallet, and for the "By wallet" part of the total card. Without it the
+  /// total card still works, but has neither.
+  final SettingsRepository? settings;
 
   const WalletsScreen({
     super.key,
     required this.repository,
     required this.operationRepository,
     required this.categoryRepository,
+    this.settings,
   });
 
   @override
@@ -40,6 +56,15 @@ class WalletsScreen extends StatefulWidget {
 class _WalletsScreenState extends State<WalletsScreen> {
   _LoadState _state = _LoadState.loading;
   List<Wallet> _wallets = const [];
+
+  _TotalState _totalState = _TotalState.hidden;
+  WalletTotal? _total;
+  TotalBreakdown? _breakdown;
+  String? _symbol;
+  List<Currency>? _currencies;
+
+  /// Only the newest total request may change the screen.
+  int _totalRequest = 0;
 
   /// The wallet that was just created. Drives the green banner and card highlight.
   Wallet? _createdWallet;
@@ -69,10 +94,60 @@ class _WalletsScreenState extends State<WalletsScreen> {
         _wallets = wallets;
         _state = wallets.isEmpty ? _LoadState.empty : _LoadState.loaded;
       });
+      unawaited(_loadTotal());
     } on WalletLoadException {
       if (!mounted) return;
       setState(() => _state = _LoadState.error);
     }
+  }
+
+  /// A user without a main currency first gets the one of their first wallet,
+  /// then the total is asked for. A failed total does not touch the wallets.
+  Future<void> _loadTotal() async {
+    final request = ++_totalRequest;
+    final wallets = _wallets;
+    final settings = widget.settings;
+
+    setState(() => _totalState = _TotalState.loading);
+    try {
+      if (settings != null) await defaultPrimaryCurrency(settings, wallets);
+
+      final total = await widget.repository.getTotal();
+      if (!mounted || request != _totalRequest) return;
+      if (total == null) {
+        setState(() => _totalState = _TotalState.hidden);
+        return;
+      }
+
+      TotalBreakdown? breakdown;
+      if (settings != null && total.total != null && wallets.isNotEmpty) {
+        breakdown = await buildTotalBreakdown(settings, total.currency, wallets);
+      }
+      final symbol = await _symbolOf(total.currency);
+      if (!mounted || request != _totalRequest) return;
+
+      setState(() {
+        _total = total;
+        _breakdown = breakdown;
+        _symbol = symbol;
+        _totalState = _TotalState.loaded;
+      });
+    } on WalletTotalException {
+      if (!mounted || request != _totalRequest) return;
+      setState(() => _totalState = _TotalState.error);
+    }
+  }
+
+  /// "€" for EUR. Null when the currencies cannot be loaded: the card just
+  /// leaves the symbol out.
+  Future<String?> _symbolOf(String code) async {
+    try {
+      _currencies ??= await widget.repository.getCurrencies();
+      for (final c in _currencies!) {
+        if (c.code == code) return c.symbol;
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<void> _recordExpense() async {
@@ -119,6 +194,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
       _state = _LoadState.loaded;
       _createdWallet = created;
     });
+    unawaited(_loadTotal()); // the new wallet is part of the total
 
     _bannerTimer?.cancel();
     _bannerTimer = Timer(const Duration(seconds: 6), () {
@@ -145,6 +221,25 @@ class _WalletsScreenState extends State<WalletsScreen> {
     );
   }
 
+  /// The total card, or null when there is nothing to show (no main currency).
+  Widget? _totalCard() {
+    switch (_totalState) {
+      case _TotalState.hidden:
+        return null;
+      case _TotalState.loading:
+        return const TotalBalanceCardLoading();
+      case _TotalState.error:
+        return TotalBalanceCardError(onRetry: _loadTotal);
+      case _TotalState.loaded:
+        return TotalBalanceCard(
+          total: _total!,
+          walletCount: _wallets.length,
+          symbol: _symbol,
+          breakdown: _breakdown,
+        );
+    }
+  }
+
   Widget _body() {
     switch (_state) {
       case _LoadState.loading:
@@ -161,18 +256,26 @@ class _WalletsScreenState extends State<WalletsScreen> {
           onPressed: _load,
         );
       case _LoadState.empty:
-        return StatePanel(
-          icon: Icons.account_balance_wallet_outlined,
-          tileColor: AppColors.iconTile,
-          iconColor: AppColors.iconTileIcon,
-          title: AppStrings.emptyTitle,
-          message: AppStrings.emptyMessage,
-          buttonLabel: AppStrings.addWallet,
-          buttonIcon: Icons.add,
-          onPressed: _openCreateForm,
+        // No wallets: the total is 0 in the main currency, not an error.
+        final emptyCard = _totalCard();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (emptyCard != null) ...[emptyCard, const SizedBox(height: 24)],
+            StatePanel(
+              icon: Icons.account_balance_wallet_outlined,
+              tileColor: AppColors.iconTile,
+              iconColor: AppColors.iconTileIcon,
+              title: AppStrings.emptyTitle,
+              message: AppStrings.emptyMessage,
+              buttonLabel: AppStrings.addWallet,
+              buttonIcon: Icons.add,
+              onPressed: _openCreateForm,
+            ),
+          ],
         );
       case _LoadState.loaded:
-        // No total is shown on purpose: every card stays in its own currency.
+        final loadedCard = _totalCard();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -182,6 +285,8 @@ class _WalletsScreenState extends State<WalletsScreen> {
               ),
               const SizedBox(height: 24),
             ],
+            // The total comes first, above the wallets (the design has it below).
+            if (loadedCard != null) ...[loadedCard, const SizedBox(height: 24)],
             _WalletGrid(wallets: _wallets, highlightId: _createdWallet?.id),
           ],
         );

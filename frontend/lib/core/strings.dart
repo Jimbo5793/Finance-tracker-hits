@@ -417,4 +417,18 @@ class AppStrings {
       'Main currency changed back to $code.';
   static const undo = 'Undo';
 
+  // Total balance
+  static const totalBalance = 'TOTAL BALANCE';
+  static String mainCurrencyPill(String code) => '$code · main currency';
+  static String acrossWallets(int n) =>
+      'Across $n ${n == 1 ? 'wallet' : 'wallets'} · converted at today\'s rates';
+  static const byWallet = 'By wallet';
+  static String heldAs(String amount, String code) => 'Held as $amount $code';
+  static const loadingTotal = 'Loading total balance...';
+  static const totalLoadFailed = 'Could not load the total balance.';
+  static const totalUnavailable = 'Total balance is not available';
+  static String totalNotConverted(String names) =>
+      'There is no exchange rate for: $names. A total that leaves a wallet out would be wrong, so none is shown.';
+
+
 }
