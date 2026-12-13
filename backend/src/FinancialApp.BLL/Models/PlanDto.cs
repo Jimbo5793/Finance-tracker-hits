@@ -30,9 +30,9 @@ public record PlanDto(
     decimal? Result,
     string? Notice,
     bool Confirmed = false);
-
-/// <summary>One month that has a plan, for the list of plans. The amounts are the planned ones, in the primary currency.</summary>
-public record PlanListItemDto(string Month, decimal PlannedSpending, decimal ExpectedIncome, decimal? SavingsTarget);
+    
+/// <summary>One month that has a plan, for the list of plans. The amounts are in <paramref name="Currency"/>: the primary currency, or the one the plan is saved in when there is no rate to convert it.</summary>
+public record PlanListItemDto(string Month, decimal PlannedSpending, decimal ExpectedIncome, decimal? SavingsTarget, string Currency);
 
 /// <param name="Difference">Received minus expected: below 0 when less came in than expected. Null without an expected income.</param>
 /// <param name="LessThanExpected">How much less than expected came in (0 when at least the expected income). Null without one.</param>

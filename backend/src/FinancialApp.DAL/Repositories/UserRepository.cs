@@ -11,7 +11,9 @@ public class UserRepository(AppDbContext db) : IUserRepository
         login.Contains('@')
             ? await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == login, ct)
             : await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Username == login, ct);
-
+    public async Task<User?> FindByIdAsync(int id, CancellationToken ct = default) =>
+        await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
+        
     public Task<bool> EmailExistsAsync(string email, CancellationToken ct = default) =>
         db.Users.AnyAsync(u => u.Email == email, ct);
 

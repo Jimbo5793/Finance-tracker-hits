@@ -27,4 +27,9 @@ public class UserSettingsService(IUserRepository users, ICurrencyRepository curr
         await users.SetPrimaryCurrencyWithAuditAsync(userId, code, ct);
         return ServiceResult<PrimaryCurrencyDto>.Ok(new PrimaryCurrencyDto(code));
     }
+    public async Task<UserProfileDto?> GetProfileAsync(int userId, CancellationToken ct = default)
+{
+    var user = await users.FindByIdAsync(userId, ct);
+    return user is null ? null : new UserProfileDto(user.Username, user.Email);
+}
 }

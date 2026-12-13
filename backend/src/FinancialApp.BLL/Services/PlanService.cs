@@ -11,25 +11,128 @@ public class PlanService(
     IUserRepository users,
     IStatisticsService statistics,
     IMonthRule months,
-    TimeProvider time) : IPlanService
+    TimeProvider time,
+    IExchangeRateRepository rates) : IPlanService
 {
     public const string CategoryNotFoundMessage = "Category not found.";
 
     public static string ClosedMonthMessage(DateOnly month) =>
         $"The plan of {Months.ToText(month)} cannot be changed because the month is closed. Months before the current month are closed.";
 
+    public static string NoRateMessage(DateOnly month, string saved, string main) =>
+        $"The plan of {Months.ToText(month)} is saved in {saved}, and there is no exchange rate to show it in {main}.";
+
     /// <summary>Largest value that fits the numeric(18,2) column.</summary>
     private const decimal MaxAmount = 9_999_999_999_999_999.99m;
+
+    /// <summary>
+    /// A plan is saved in the currency the user had as the main currency when it was made, and never rewritten when the
+    /// main currency changes. It is converted when shown, at the rate of the last day of its month (today for the
+    /// current and later months). The first change of a plan in another currency converts the whole plan to the main
+    /// currency, at the same rate the user was seeing, and then applies the change.
+    /// </summary>
+    private sealed class PlanRate(string source, string dest, RateTable? table, DateOnly date)
+    {
+        public string From => source;
+        public string To => dest;
+
+        public bool Available => source == dest || (table is not null && table.CanConvert(source, dest, date));
+
+        /// <summary>The amount in the target currency; null when the amount is null or there is no rate.</summary>
+        public decimal? Convert(decimal? amount)
+        {
+            if (amount is null || source == dest) return amount;
+            return table?.Convert(amount.Value, source, dest, date);
+        }
+
+        /// <summary>Like <see cref="Convert"/>, but a missing rate is an error instead of a null.</summary>
+        public decimal? Require(decimal? amount) =>
+            amount is null ? null : Convert(amount) ?? throw new InvalidOperationException("No exchange rate for the plan.");
+    }
+
+    /// <summary>The day whose rate converts a plan of the month: its last day, or today while the month is not over.</summary>
+    private DateOnly RateDate(DateOnly month)
+    {
+        var last = month.AddMonths(1).AddDays(-1);
+        return months.Today < last ? months.Today : last;
+    }
+
+    /// <summary>The currency a plan is saved in. A plan without one (not stamped yet) counts as the main currency.</summary>
+    private static string StoredCurrency(Plan? plan, string main) =>
+        plan is null || plan.Currency.Length == 0 ? main : plan.Currency;
+
+    private async Task<PlanRate> RateOfAsync(string stored, string main, DateOnly month, CancellationToken ct)
+    {
+        if (stored == main) return new PlanRate(stored, main, null, RateDate(month));
+
+        var table = await RateTable.LoadAsync(rates, [stored, main], months.Today, ct);
+        return new PlanRate(stored, main, table, RateDate(month));
+    }
+
+    /// <summary>The rate for a change of the plan of the month, or the 409 when the plan cannot be converted.</summary>
+    private async Task<(PlanRate Rate, ServiceResult<PlanDto>? Error)> RateForChangeAsync(
+        int userId, DateOnly month, string main, CancellationToken ct)
+    {
+        var existing = await plans.GetAsync(userId, month, ct);
+        var rate = await RateOfAsync(StoredCurrency(existing, main), main, month, ct);
+        if (rate.Available) return (rate, null);
+        return (rate, ServiceResult<PlanDto>.Refused(NoRateMessage(month, rate.From, main)));
+    }
+
+    /// <summary>A new plan gets the main currency. Used when nothing else about the plan changes.</summary>
+    private static void Stamp(Plan plan, string main)
+    {
+        if (plan.Currency.Length == 0) plan.Currency = main;
+    }
+
+    /// <summary>
+    /// Puts the plan in the main currency before a change: a new plan is only stamped, a plan in another currency is
+    /// converted (items and savings target) and stamped.
+    /// </summary>
+    private static void Rebase(Plan plan, PlanRate rate, string main)
+    {
+        if (plan.Currency.Length == 0)
+        {
+            plan.Currency = main;
+            return;
+        }
+
+        if (plan.Currency == main) return;
+
+        foreach (var item in plan.Items)
+            item.Amount = rate.Require(item.Amount);
+        plan.SavingsTarget = rate.Require(plan.SavingsTarget);
+        plan.Currency = main;
+    }
 
     public async Task<IReadOnlyList<PlanListItemDto>> GetAllAsync(int userId, CancellationToken ct = default)
     {
         var kinds = (await categories.GetByUserAsync(userId, null, ct)).ToDictionary(c => c.Id, c => c.Kind);
-        return (await plans.GetAllAsync(userId, ct))
-            .Select(p => new PlanListItemDto(
-                Months.ToText(p.Month),
-                p.Items.Where(i => kinds.GetValueOrDefault(i.CategoryId) == CategoryKinds.Expense).Sum(i => i.Amount ?? 0),
-                p.Items.Where(i => kinds.GetValueOrDefault(i.CategoryId) == CategoryKinds.Income).Sum(i => i.Amount ?? 0),
-                p.SavingsTarget))
+        var all = await plans.GetAllAsync(userId, ct);
+        if (all.Count == 0) return [];
+
+        var main = await users.GetPrimaryCurrencyAsync(userId, ct);
+        var codes = all.Select(p => p.Currency).Append(main ?? "").Where(c => c.Length > 0).Distinct().ToList();
+        var table = await RateTable.LoadAsync(rates, codes, months.Today, ct);
+
+        return all.Select(p =>
+            {
+                var stored = p.Currency.Length > 0 ? p.Currency : main ?? "";
+                var rate = new PlanRate(stored, main ?? stored, table, RateDate(p.Month));
+                // No rate for the pair: the plan is listed in the currency it is saved in, and the item says which.
+                if (!rate.Available) rate = new PlanRate(stored, stored, null, RateDate(p.Month));
+
+                decimal Total(string kind) => p.Items
+                    .Where(i => kinds.GetValueOrDefault(i.CategoryId) == kind)
+                    .Sum(i => rate.Convert(i.Amount) ?? 0);
+
+                return new PlanListItemDto(
+                    Months.ToText(p.Month),
+                    Total(CategoryKinds.Expense),
+                    Total(CategoryKinds.Income),
+                    rate.Convert(p.SavingsTarget),
+                    rate.To);
+            })
             .ToList();
     }
 
@@ -38,7 +141,7 @@ public class PlanService(
         var context = await StartAsync(userId, month, ct);
         if (context.Error is not null) return context.Error;
 
-        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+        return await BuildAsync(userId, context.Month, context.Currency!, ct);
     }
 
     public Task<ServiceResult<PlanDto>> GetCurrentAsync(int userId, CancellationToken ct = default) =>
@@ -52,9 +155,9 @@ public class PlanService(
 
         // A plan that exists is the answer; it is not created again and nothing is written.
         if (await plans.GetAsync(userId, context.Month, ct) is null)
-            await plans.SaveAsync(userId, context.Month, _ => { }, new { Month = month }, ct, AuditActions.PlanCreated);
+            await plans.SaveAsync(userId, context.Month, plan => Stamp(plan, context.Currency!), new { Month = month }, ct, AuditActions.PlanCreated);
 
-        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+        return await BuildAsync(userId, context.Month, context.Currency!, ct);
     }
 
     public async Task<ServiceResult<PlanDto>> ConfirmAsync(int userId, string? month, CancellationToken ct = default)
@@ -66,11 +169,15 @@ public class PlanService(
         if (existing?.ConfirmedAt is null)
         {
             var now = time.GetUtcNow().UtcDateTime;
-            await plans.SaveAsync(userId, context.Month, plan => plan.ConfirmedAt ??= now,
+            await plans.SaveAsync(userId, context.Month, plan =>
+                {
+                    Stamp(plan, context.Currency!);
+                    plan.ConfirmedAt ??= now;
+                },
                 new { Month = Months.ToText(context.Month) }, ct, AuditActions.PlanConfirmed);
         }
 
-        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+        return await BuildAsync(userId, context.Month, context.Currency!, ct);
     }
 
     public Task<ServiceResult<PlanDto>> SetLimitAsync(
@@ -101,13 +208,20 @@ public class PlanService(
         if (errors.Any)
             return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
 
+        var (rate, rateError) = await RateForChangeAsync(userId, context.Month, context.Currency!, ct);
+        if (rateError is not null) return rateError;
+
         var change = new { CategoryId = category.Id, Amount = amount };
-        await plans.SaveAsync(userId, context.Month, plan => SetItem(plan, category.Id, amount),
+        await plans.SaveAsync(userId, context.Month, plan =>
+            {
+                Rebase(plan, rate, context.Currency!);
+                SetItem(plan, category.Id, amount);
+            },
             kind == CategoryKinds.Expense
                 ? new { Month = Months.ToText(context.Month), Limit = change }
                 : (object)new { Month = Months.ToText(context.Month), ExpectedIncome = change }, ct);
 
-        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+        return await BuildAsync(userId, context.Month, context.Currency!, ct);
     }
 
     public async Task<ServiceResult<PlanDto>> SetSavingsTargetAsync(
@@ -118,23 +232,33 @@ public class PlanService(
 
         var errors = new FieldErrors();
         var target = ValidateAmount(request.Amount, "amount", errors);
-        if (!errors.Any)
-            await CheckTargetAsync(userId, context.Month, target, null, "amount", errors, ct);
         if (errors.Any)
             return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
 
-        await plans.SaveAsync(userId, context.Month, plan => plan.SavingsTarget = target,
+        var (rate, rateError) = await RateForChangeAsync(userId, context.Month, context.Currency!, ct);
+        if (rateError is not null) return rateError;
+
+        await CheckTargetAsync(userId, context.Month, target, null, "amount", errors, rate, ct);
+        if (errors.Any)
+            return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
+
+        await plans.SaveAsync(userId, context.Month, plan =>
+            {
+                Rebase(plan, rate, context.Currency!);
+                plan.SavingsTarget = target;
+            },
             new { Month = Months.ToText(context.Month), SavingsTarget = target }, ct);
 
-        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+        return await BuildAsync(userId, context.Month, context.Currency!, ct);
     }
 
     /// <summary>
-    /// A savings target must not be above the expected income: the saved one, or <paramref name="newExpected"/> when the
+    /// A savings target must not be above the expected income: the saved one (in the main currency, converted with
+    /// <paramref name="rate"/> when the plan is saved in another one), or <paramref name="newExpected"/> when the
     /// same request replaces the expected incomes.
     /// </summary>
     private async Task CheckTargetAsync(int userId, DateOnly month, decimal? target, Dictionary<int, decimal?>? newExpected,
-        string field, FieldErrors errors, CancellationToken ct)
+        string field, FieldErrors errors, PlanRate rate, CancellationToken ct)
     {
         if (target is null) return;
 
@@ -145,7 +269,7 @@ public class PlanService(
         {
             var incomeIds = await CategoryIdsAsync(userId, CategoryKinds.Income, ct);
             var plan = await plans.GetAsync(userId, month, ct);
-            expected = plan?.Items.Where(i => incomeIds.Contains(i.CategoryId)).Sum(i => i.Amount ?? 0) ?? 0;
+            expected = plan?.Items.Where(i => incomeIds.Contains(i.CategoryId)).Sum(i => rate.Convert(i.Amount) ?? 0) ?? 0;
         }
 
         if (target > expected)
@@ -161,8 +285,13 @@ public class PlanService(
         var limits = await ValidateItemsAsync(userId, request.Limits, "limits", CategoryKinds.Expense, errors, ct);
         var expected = await ValidateItemsAsync(userId, request.ExpectedIncome, "expectedIncome", CategoryKinds.Income, errors, ct);
         var target = ValidateAmount(request.SavingsTarget, "savingsTarget", errors);
-        if (!errors.Any)
-            await CheckTargetAsync(userId, context.Month, target, expected, "savingsTarget", errors, ct);
+        if (errors.Any)
+            return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
+
+        var (rate, rateError) = await RateForChangeAsync(userId, context.Month, context.Currency!, ct);
+        if (rateError is not null) return rateError;
+
+        await CheckTargetAsync(userId, context.Month, target, expected, "savingsTarget", errors, rate, ct);
         if (errors.Any)
             return ServiceResult<PlanDto>.Invalid(errors.ToDictionary());
 
@@ -170,6 +299,7 @@ public class PlanService(
         var incomeIds = await CategoryIdsAsync(userId, CategoryKinds.Income, ct);
         await plans.SaveAsync(userId, context.Month, plan =>
             {
+                Rebase(plan, rate, context.Currency!);
                 if (limits is not null) ReplaceItems(plan, expenseIds, limits);
                 if (expected is not null) ReplaceItems(plan, incomeIds, expected);
                 if (target is not null) plan.SavingsTarget = target;
@@ -182,7 +312,7 @@ public class PlanService(
                 SavingsTarget = target,
             }, ct);
 
-        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+        return await BuildAsync(userId, context.Month, context.Currency!, ct);
     }
 
     /// <summary>Checks the month and that the user has a primary currency. A change to a closed month is refused.</summary>
@@ -202,10 +332,18 @@ public class PlanService(
         return (firstDay, currency, null);
     }
 
-    private async Task<PlanDto> BuildAsync(int userId, DateOnly month, string currency, CancellationToken ct)
+    /// <summary>
+    /// The plan of the month in the main currency <paramref name="currency"/>. A plan saved in another currency is
+    /// converted here, never in the database. When it cannot be converted (no rate) the result is a 409 with the reason.
+    /// </summary>
+    private async Task<ServiceResult<PlanDto>> BuildAsync(int userId, DateOnly month, string currency, CancellationToken ct)
     {
         var plan = await plans.GetAsync(userId, month, ct);
-        var planned = plan?.Items.ToDictionary(i => i.CategoryId, i => i.Amount) ?? [];
+        var rate = await RateOfAsync(StoredCurrency(plan, currency), currency, month, ct);
+        if (!rate.Available)
+            return ServiceResult<PlanDto>.Refused(NoRateMessage(month, rate.From, currency));
+
+        var planned = plan?.Items.ToDictionary(i => i.CategoryId, i => rate.Convert(i.Amount)) ?? [];
         var all = await categories.GetByUserAsync(userId, null, ct);
         var expenseCategories = all.Where(c => c.Kind == CategoryKinds.Expense);
         var incomeCategories = all.Where(c => c.Kind == CategoryKinds.Income);
@@ -223,7 +361,7 @@ public class PlanService(
             .ToList();
 
         var expectedIncome = income.Sum(i => i.Expected ?? 0);
-        var target = plan?.SavingsTarget;
+        var target = rate.Convert(plan?.SavingsTarget);
         var available = expectedIncome - (target ?? 0);
         var plannedSpending = expenses.Sum(e => e.Planned ?? 0);
 
@@ -233,9 +371,9 @@ public class PlanService(
             warning = $"The planned spending is {Money.Format(plannedSpending - available)} {currency} above what is available " +
                       $"({Money.Format(available)} {currency}).";
 
-        return new PlanDto(Months.ToText(month), currency, months.IsClosed(month), plan is not null, expenses, income, expectedIncome, target,
+        return ServiceResult<PlanDto>.Ok(new PlanDto(Months.ToText(month), currency, months.IsClosed(month), plan is not null, expenses, income, expectedIncome, target,
             available, plannedSpending, warning, f?.TotalExpenses, f?.TotalIncome, f?.TotalIncome - f?.TotalExpenses,
-            f is null ? figures.Message : null, plan?.ConfirmedAt is not null);
+            f is null ? figures.Message : null, plan?.ConfirmedAt is not null));
     }
 
     private static PlanIncomeDto Income(Category c, decimal? expected, decimal? received)

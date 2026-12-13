@@ -39,4 +39,14 @@ public class UsersController(IUserSettingsService settings) : ControllerBase
 
         return this.ToActionResult(await settings.SetPrimaryCurrencyAsync(userId.Value, request.PrimaryCurrency, ct));
     }
+    [HttpGet]
+    [ProducesResponseType<UserProfileDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<UserProfileDto>> GetProfile(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var profile = await settings.GetProfileAsync(userId.Value, ct);
+        return profile is null ? NotFound() : Ok(profile);
+    }
 }

@@ -345,4 +345,76 @@ class AppStrings {
   static const sessionExpiredMessage =
     'Recent changes are not saved\nPlease login again to continue';
   static const sessionExpiredOk = 'OK';
+  
+  // Settings
+  static const navSettings = 'Settings';
+  static const settingsTitle = 'Settings';
+  static const backToWalletsButton = 'Back to Wallets';
+  static const onThisPage = 'ON THIS PAGE';
+  static const settingsLoading = 'Loading your settings...';
+  static const settingsLoadFailed = 'Could not load your settings.';
+  static const settingsAccount = 'Account';
+  static const settingsAccountSubtitle = 'Your personal details.';
+  static const editProfile = 'Edit profile';
+  static const settingsCurrency = 'Currency';
+  static const settingsCurrencySubtitle =
+      'Wallets and transactions keep their own currency.';
+  static const mainCurrency = 'Main currency';
+  static const selectMainCurrency = 'Select currency';
+  static const searchCurrency = 'Search currency';
+  static const inYourWallets = 'IN YOUR WALLETS';
+  static const otherCurrencies = 'OTHER CURRENCIES';
+  static const noCurrencyFound = 'No currency found.';
+  static String walletCount(int n) => '$n wallets';
+  static const currencyHistory = 'Currency history';
+  static const currencyHistoryNote =
+      'Exchange rates for your main currency over the past months, and every time you changed it.';
+  static const viewCurrencyHistory = 'View currency history';
+  static const settingsNotifications = 'Notifications';
+  static const settingsNotificationsSubtitle = 'Choose what we remind you about.';
+  static const notifyPlan = 'Plan reminders';
+  static const notifyPlanNote = "Remind me to create next month's plan on the 1st.";
+  static const notifyLimit = 'Category limit alerts';
+  static const notifyLimitNote =
+      'Tell me when a category reaches 80% of its planned limit.';
+  static const notifyRecurring = 'Recurring operations';
+  static const notifyRecurringNote =
+      'Tell me when a recurring payment or income is recorded.';
+  static const settingsSecurity = 'Security';
+  static const settingsSecuritySubtitle = 'Keep your account safe.';
+  static const password = 'Password';
+  static const changePassword = 'Change password';
+  static const activeSessions = 'Active sessions';
+  static const logOutAllDevices = 'Log out of all devices';
+  static const settingsDanger = 'Danger zone';
+  static const settingsDangerSubtitle = "Actions here can't be undone.";
+  static const deleteAccount = 'Delete account';
+  static const deleteAccountNote =
+      'Permanently delete your account, wallets and all transactions.';
+
+  // Change main currency
+  static String changeCurrencyTitle(String code) =>
+      'Change main currency to $code?';
+  static String changeCurrencySubtitle(String code) =>
+      'All totals will be converted and shown in $code from now on.';
+  static const todaysRate = "today's rate";
+  static String rateOfDay(String date) => 'rate of $date';
+  static String totalsShownIn(String code) =>
+      'Statistics and Plannings totals are shown in $code.';
+  static String planConverted(String code) =>
+      'Your current plan is converted to $code.';
+  static String walletsKeepCurrency(String name, String code) =>
+      'Wallets keep their own currency — $name stays in $code.';
+  static const walletsKeepCurrencyShort = 'Wallets keep their own currency.';
+  static const pastMonthsRate =
+      'Past months use the exchange rate of their own month.';
+  static String changeTo(String code) => 'Change to $code';
+  static const changing = 'Changing...';
+  static String currencySet(String code) => 'Main currency set to $code.';
+  static String currencyChanged(String code) =>
+      'Main currency changed to $code. Totals in Statistics and Plannings are now shown in $code.';
+  static String currencyChangedBack(String code) =>
+      'Main currency changed back to $code.';
+  static const undo = 'Undo';
+
 }

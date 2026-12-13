@@ -211,6 +211,11 @@ class _Sidebar extends StatelessWidget {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: AppStrings.navSettings,
+                  onPressed: () => context.go('/settings'),
+                  icon: const Icon(Icons.settings_outlined, size: 20, color: AppColors.sidebarMutedText),
+                ),
               ],
             ),
           ),

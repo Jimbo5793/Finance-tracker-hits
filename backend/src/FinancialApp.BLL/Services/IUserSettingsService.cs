@@ -8,4 +8,5 @@ public interface IUserSettingsService
 
     /// <summary>Saves a code from the currency list. An empty or unknown code is an error on "primaryCurrency" and changes nothing.</summary>
     Task<ServiceResult<PrimaryCurrencyDto>> SetPrimaryCurrencyAsync(int userId, string? currency, CancellationToken ct = default);
+    Task<UserProfileDto?> GetProfileAsync(int userId, CancellationToken ct = default);
 }

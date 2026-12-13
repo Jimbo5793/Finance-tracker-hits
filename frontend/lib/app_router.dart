@@ -7,13 +7,17 @@ import 'data/auth_session.dart';
 import 'data/category_repository.dart';
 import 'data/operation_repository.dart';
 import 'data/wallet_repository.dart';
+import 'data/settings_repository.dart';
 import 'models/wallet.dart';
 import 'screens/login_screen.dart';
 import 'screens/wallet_details_screen.dart';
 import 'screens/wallets_screen.dart';
 import 'screens/categories_screen.dart';
-import 'widgets/app_shell.dart';
+import 'screens/settings_screen.dart';
 import 'screens/signup_screen.dart';
+import 'widgets/app_shell.dart';
+
+
 
 GoRouter buildRouter({
   required AuthSession session,
@@ -22,8 +26,14 @@ GoRouter buildRouter({
   required OperationRepository operations,
   required CategoryRepository categories,
   required GlobalKey<NavigatorState> navigatorKey,
+  required SettingsRepository settings,
 }) {
   final shell = ShellController();
+  Future<void> logOut() async {
+    final token = session.token;
+    await session.signOut();
+    if (token != null) unawaited(auth.logout(token));
+  }
 
   return GoRouter(
     initialLocation: '/wallets',
@@ -55,20 +65,18 @@ GoRouter buildRouter({
         pageBuilder: (context, state) =>
             NoTransitionPage(child: SignupScreen(repository: auth)),
       ),
+      GoRoute(
+        path: '/settings',
+        pageBuilder: (context, state) => NoTransitionPage(
+          child: SettingsScreen(settings: settings, wallets: wallets, onLogOut: logOut),
+        ),
+      ),
       // Everything inside this route shares one sidebar and one top bar.
       ShellRoute(
         builder: (context, state, child) => AppShell(
           location: state.uri.path,
           controller: shell,
-          onLogOut: () async {
-            final token = session.token;
-            // First, locally: the token leaves the storage and the redirect
-            // above opens /login right away, even if the backend is down.
-            await session.signOut();
-            // Then tell the backend so the token stops working. Best effort,
-            // and nobody waits for it.
-            if (token != null) unawaited(auth.logout(token));
-          },
+          onLogOut: logOut,
           child: child,
         ),
         routes: [

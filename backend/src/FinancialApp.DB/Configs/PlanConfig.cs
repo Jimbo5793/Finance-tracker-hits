@@ -19,6 +19,7 @@ public class PlanConfig : IEntityTypeConfiguration<Plan>
         b.Property(p => p.Id).HasColumnName("id").UseSequence("plans_id_seq");
         b.Property(p => p.UserId).HasColumnName("user_id");
         b.Property(p => p.Month).HasColumnName("month").HasColumnType("date");
+        b.Property(p => p.Currency).HasColumnName("currency").HasMaxLength(3).IsRequired();
         b.Property(p => p.SavingsTarget).HasColumnName("savings_target").HasColumnType("numeric(18,2)");
         b.Property(p => p.ConfirmedAt).HasColumnName("confirmed_at").HasColumnType("timestamptz");
         b.Property(p => p.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").HasDefaultValueSql("now()");
