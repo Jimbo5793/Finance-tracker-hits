@@ -31,6 +31,7 @@ public static class BllServiceExtensions
         services.AddScoped<IUserSettingsService, UserSettingsService>();
         services.AddScoped<IStatisticsService, StatisticsService>();
         services.AddScoped<IPlanService, PlanService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
         return services;
     }
 }

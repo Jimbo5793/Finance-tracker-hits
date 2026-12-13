@@ -146,8 +146,7 @@ public class SignupService(
         The code is valid for {CodeLifetime.TotalMinutes:0} minutes. If you did not sign up, you can ignore this email.
         """;
 
-    private static string? ValidateEmail(string? value, Dictionary<string, string[]> errors)
-    {
+    internal static string? ValidateEmail(string? value, Dictionary<string, string[]> errors)    {
         var address = value?.Trim();
         if (string.IsNullOrEmpty(address))
             errors["email"] = ["Email is required."];

@@ -10,7 +10,7 @@ namespace FinancialApp.API.Controllers;
 
 [ApiController]
 [Route("auth")]
-public class AuthController(IAuthService auth, ISignupService signup) : ControllerBase
+public class AuthController(IAuthService auth, ISignupService signup, IPasswordResetService passwordReset) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -115,6 +115,40 @@ public class AuthController(IAuthService auth, ISignupService signup) : Controll
 
             default:
                 return NotFound(new { title = "Sign up again." });
+        }
+    }
+    
+    [HttpPost("password-reset")]
+    [AllowAnonymous]
+    [ProducesResponseType<PasswordResetResponse>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<PasswordResetResponse>> RequestPasswordReset(
+        [FromBody, ValidateNever] PasswordResetRequest request, CancellationToken ct)
+    {
+        var result = await passwordReset.RequestAsync(request, ct);
+
+        switch (result.Outcome)
+        {
+            case PasswordResetOutcome.Sent:
+                return StatusCode(StatusCodes.Status202Accepted, result.Response);
+
+            case PasswordResetOutcome.Invalid:
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var (field, messages) in result.Errors!)
+                foreach (var message in messages)
+                    modelState.AddModelError(field, message);
+                return ValidationProblem(modelState);
+            }
+
+            case PasswordResetOutcome.NotRegistered:
+                return NotFound(new { title = PasswordResetService.NotRegisteredMessage });
+
+            default:
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new { title = "Could not send the email. Try again." });
         }
     }
 
