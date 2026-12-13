@@ -63,6 +63,10 @@ namespace FinancialApp.DB.Migrations
                 .StartsAt(22000001L)
                 .HasMax(22999999L);
 
+            modelBuilder.HasSequence<int>("recurring_run_issues_id_seq")
+                .StartsAt(23000001L)
+                .HasMax(23999999L);
+
             modelBuilder.HasSequence<int>("subcategories_id_seq")
                 .StartsAt(15000001L)
                 .HasMax(15999999L);
@@ -864,6 +868,72 @@ namespace FinancialApp.DB.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinancialApp.DB.Entities.RecurringRunIssue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('recurring_run_issues_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "recurring_run_issues_id_seq");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("error");
+
+                    b.Property<int>("RecurringOperationId")
+                        .HasColumnType("integer")
+                        .HasColumnName("recurring_operation_id");
+
+                    b.Property<DateOnly>("RunDate")
+                        .HasColumnType("date")
+                        .HasColumnName("run_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_recurring_run_issues_status");
+
+                    b.HasIndex("RecurringOperationId", "RunDate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_recurring_run_issues_run");
+
+                    b.ToTable("recurring_run_issues", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recurring_run_issues_attempts", "attempts >= 0");
+
+                            t.HasCheckConstraint("ck_recurring_run_issues_error_length", "char_length(error) <= 300");
+
+                            t.HasCheckConstraint("ck_recurring_run_issues_id_range", "id BETWEEN 23000001 AND 23999999");
+
+                            t.HasCheckConstraint("ck_recurring_run_issues_status", "status IN ('retrying', 'needs_check', 'resolved')");
+                        });
+                });
+
             modelBuilder.Entity("FinancialApp.DB.Entities.Subcategory", b =>
                 {
                     b.Property<int>("Id")
@@ -1172,6 +1242,17 @@ namespace FinancialApp.DB.Migrations
                     b.Navigation("User");
 
                     b.Navigation("Wallet");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.RecurringRunIssue", b =>
+                {
+                    b.HasOne("FinancialApp.DB.Entities.RecurringOperation", "RecurringOperation")
+                        .WithMany()
+                        .HasForeignKey("RecurringOperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RecurringOperation");
                 });
 
             modelBuilder.Entity("FinancialApp.DB.Entities.Subcategory", b =>

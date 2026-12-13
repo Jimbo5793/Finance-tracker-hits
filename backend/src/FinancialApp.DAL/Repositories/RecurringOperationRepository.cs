@@ -100,37 +100,63 @@ public class RecurringOperationRepository(AppDbContext db) : IRecurringOperation
     public async Task<RecordRunResult> RecordRunAsync(int id, DateOnly runDate, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var row = await db.RecurringOperations
-            .FromSqlInterpolated($"SELECT * FROM recurring_operations WHERE id = {id} FOR UPDATE")
-            .AsNoTracking().FirstOrDefaultAsync(ct);
-
-        if (row is null || !row.IsActive
-            || (row.MaxRuns is { } maxRuns && row.RunsDone >= maxRuns)
-            || (row.EndsOn is { } endsOn && runDate > endsOn))
-            return new RecordRunResult(RecordRunOutcome.Stopped);
-
-        if (row.LastRunOn is { } last && last >= runDate)
-            return new RecordRunResult(RecordRunOutcome.AlreadyDone);
-
-        var operation = new Operation
-        {
-            WalletId = row.WalletId,
-            Type = row.Type,
-            Title = row.Title,
-            Amount = row.Amount,
-            OccurredAt = runDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            CategoryId = row.CategoryId,
-            SubcategoryId = row.SubcategoryId,
-            IsMandatory = row.IsMandatory,
-            Comment = row.Comment,
-            RecurringOperationId = row.Id,
-            ScheduledFor = runDate,
-        };
-        db.Operations.Add(operation);
-
         try
         {
+            var row = await db.RecurringOperations
+                .FromSqlInterpolated($"SELECT * FROM recurring_operations WHERE id = {id} FOR UPDATE")
+                .AsNoTracking().FirstOrDefaultAsync(ct);
+
+            if (row is null || !row.IsActive
+                || (row.MaxRuns is { } maxRuns && row.RunsDone >= maxRuns)
+                || (row.EndsOn is { } endsOn && runDate > endsOn))
+                return new RecordRunResult(RecordRunOutcome.Stopped);
+
+            if (row.LastRunOn is { } last && last >= runDate)
+                return new RecordRunResult(RecordRunOutcome.AlreadyDone);
+
+            var operation = new Operation
+            {
+                WalletId = row.WalletId,
+                Type = row.Type,
+                Title = row.Title,
+                Amount = row.Amount,
+                OccurredAt = runDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                CategoryId = row.CategoryId,
+                SubcategoryId = row.SubcategoryId,
+                IsMandatory = row.IsMandatory,
+                Comment = row.Comment,
+                RecurringOperationId = row.Id,
+                ScheduledFor = runDate,
+            };
+            db.Operations.Add(operation);
             await db.SaveChangesAsync(ct);
+
+            await db.RecurringOperations.Where(r => r.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(r => r.LastRunOn, (DateOnly?)runDate)
+                .SetProperty(r => r.RunsDone, r => r.RunsDone + 1), ct);
+
+            db.AuditLog.Add(new AuditLogEntry
+            {
+                UserId = row.UserId,
+                Action = AuditActions.OperationCreated,
+                EntityType = "operation",
+                EntityId = operation.Id,
+                Data = JsonSerializer.Serialize(new
+                {
+                    operation.WalletId,
+                    operation.Type,
+                    operation.Title,
+                    operation.Amount,
+                    Date = runDate,
+                    RecurringOperationId = id,
+                    Source = "schedule",
+                }, JsonSerializerOptions.Web),
+            });
+            await db.SaveChangesAsync(ct);
+
+            await tx.CommitAsync(ct);
+            db.ChangeTracker.Clear();
+            return new RecordRunResult(RecordRunOutcome.Recorded, operation.Id);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { ConstraintName: "ux_operations_recurring_date" })
         {
@@ -139,35 +165,12 @@ public class RecurringOperationRepository(AppDbContext db) : IRecurringOperation
             await MarkMissedAsync(id, runDate, ct);
             return new RecordRunResult(RecordRunOutcome.AlreadyDone);
         }
-
-        await db.RecurringOperations.Where(r => r.Id == id).ExecuteUpdateAsync(s => s
-            .SetProperty(r => r.LastRunOn, (DateOnly?)runDate)
-            .SetProperty(r => r.RunsDone, r => r.RunsDone + 1), ct);
-
-        db.AuditLog.Add(new AuditLogEntry
+        catch
         {
-            UserId = row.UserId,
-            Action = AuditActions.OperationCreated,
-            EntityType = "operation",
-            EntityId = operation.Id,
-            Data = JsonSerializer.Serialize(new
-            {
-                operation.WalletId,
-                operation.Type,
-                operation.Title,
-                operation.Amount,
-                Date = runDate,
-                RecurringOperationId = id,
-                Source = "schedule",
-            }, JsonSerializerOptions.Web),
-        });
-        await db.SaveChangesAsync(ct);
-
-        await tx.CommitAsync(ct);
-        db.ChangeTracker.Clear();
-        return new RecordRunResult(RecordRunOutcome.Recorded, operation.Id);
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
-
     public Task MarkMissedAsync(int id, DateOnly runDate, CancellationToken ct = default) =>
         db.RecurringOperations
             .Where(r => r.Id == id && (r.LastRunOn == null || r.LastRunOn < runDate))

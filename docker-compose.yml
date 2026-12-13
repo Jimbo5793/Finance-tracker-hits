@@ -31,6 +31,7 @@ services:
       Session__IdleTimeoutMinutes: ${SESSION_IDLE_TIMEOUT_MINUTES:-30}
       RateJob__RunAtUtc: ${RATE_JOB_RUN_AT_UTC:-00:10}
       RecurringJob__RunAt: ${RECURRING_JOB_RUN_AT:-09:00}
+      RecurringJob__PollInterval: ${RECURRING_JOB_POLL_INTERVAL:-00:05:00}
       Smtp__Host: mailpit
       Smtp__Port: 1025
     depends_on:

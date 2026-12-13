@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
     public DbSet<RecurringOperation> RecurringOperations => Set<RecurringOperation>();
+    public DbSet<RecurringRunIssue> RecurringRunIssues => Set<RecurringRunIssue>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,6 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.HasSequence<int>("plan_items_id_seq").StartsAt(IdRanges.PlanItemsStart).HasMax(IdRanges.PlanItemsEnd);
         modelBuilder.HasSequence<int>("password_reset_codes_id_seq").StartsAt(IdRanges.PasswordResetCodesStart).HasMax(IdRanges.PasswordResetCodesEnd);
         modelBuilder.HasSequence<int>("recurring_operations_id_seq").StartsAt(IdRanges.RecurringOperationsStart).HasMax(IdRanges.RecurringOperationsEnd);
+        modelBuilder.HasSequence<int>("recurring_run_issues_id_seq").StartsAt(IdRanges.RecurringRunIssuesStart).HasMax(IdRanges.RecurringRunIssuesEnd);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

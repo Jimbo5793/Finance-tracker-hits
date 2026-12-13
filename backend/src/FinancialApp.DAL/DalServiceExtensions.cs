@@ -19,6 +19,7 @@ public static class DalServiceExtensions
         services.AddScoped<IPlanRepository, PlanRepository>();
         services.AddScoped<IPasswordResetCodeRepository, PasswordResetCodeRepository>();
         services.AddScoped<IRecurringOperationRepository, RecurringOperationRepository>();
+        services.AddScoped<IRecurringRunIssueRepository, RecurringRunIssueRepository>();
         return services;
     }
 }
