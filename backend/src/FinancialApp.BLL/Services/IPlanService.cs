@@ -11,6 +11,10 @@ public interface IPlanService
 {
     /// <summary>Every month that has a plan, newest first. Only the user's own plans.</summary>
     Task<IReadOnlyList<PlanListItemDto>> GetAllAsync(int userId, CancellationToken ct = default);
+    
+    Task<ServiceResult<PlanDto>> GetCurrentAsync(int userId, CancellationToken ct = default);
+    Task<ServiceResult<PlanDto>> CreateCurrentAsync(int userId, CancellationToken ct = default);
+    Task<ServiceResult<PlanDto>> ConfirmAsync(int userId, string? month, CancellationToken ct = default);
 
     Task<ServiceResult<PlanDto>> GetAsync(int userId, string? month, CancellationToken ct = default);
 

@@ -10,7 +10,8 @@ public class PlanService(
     ICategoryRepository categories,
     IUserRepository users,
     IStatisticsService statistics,
-    IMonthRule months) : IPlanService
+    IMonthRule months,
+    TimeProvider time) : IPlanService
 {
     public const string CategoryNotFoundMessage = "Category not found.";
 
@@ -36,6 +37,38 @@ public class PlanService(
     {
         var context = await StartAsync(userId, month, ct);
         if (context.Error is not null) return context.Error;
+
+        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+    }
+
+    public Task<ServiceResult<PlanDto>> GetCurrentAsync(int userId, CancellationToken ct = default) =>
+        GetAsync(userId, Months.ToText(months.CurrentMonth), ct);
+
+    public async Task<ServiceResult<PlanDto>> CreateCurrentAsync(int userId, CancellationToken ct = default)
+    {
+        var month = Months.ToText(months.CurrentMonth);
+        var context = await StartAsync(userId, month, ct, forChange: true);
+        if (context.Error is not null) return context.Error;
+
+        // A plan that exists is the answer; it is not created again and nothing is written.
+        if (await plans.GetAsync(userId, context.Month, ct) is null)
+            await plans.SaveAsync(userId, context.Month, _ => { }, new { Month = month }, ct, AuditActions.PlanCreated);
+
+        return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
+    }
+
+    public async Task<ServiceResult<PlanDto>> ConfirmAsync(int userId, string? month, CancellationToken ct = default)
+    {
+        var context = await StartAsync(userId, month, ct, forChange: true);
+        if (context.Error is not null) return context.Error;
+
+        var existing = await plans.GetAsync(userId, context.Month, ct);
+        if (existing?.ConfirmedAt is null)
+        {
+            var now = time.GetUtcNow().UtcDateTime;
+            await plans.SaveAsync(userId, context.Month, plan => plan.ConfirmedAt ??= now,
+                new { Month = Months.ToText(context.Month) }, ct, AuditActions.PlanConfirmed);
+        }
 
         return ServiceResult<PlanDto>.Ok(await BuildAsync(userId, context.Month, context.Currency!, ct));
     }
@@ -202,7 +235,7 @@ public class PlanService(
 
         return new PlanDto(Months.ToText(month), currency, months.IsClosed(month), plan is not null, expenses, income, expectedIncome, target,
             available, plannedSpending, warning, f?.TotalExpenses, f?.TotalIncome, f?.TotalIncome - f?.TotalExpenses,
-            f is null ? figures.Message : null);
+            f is null ? figures.Message : null, plan?.ConfirmedAt is not null);
     }
 
     private static PlanIncomeDto Income(Category c, decimal? expected, decimal? received)

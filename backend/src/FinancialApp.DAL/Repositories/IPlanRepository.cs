@@ -14,5 +14,6 @@ public interface IPlanRepository
     /// Applies <paramref name="change"/> to the user's plan of the month, creating the plan first if there is none,
     /// and saves it with an audit log entry in one transaction.
     /// </summary>
-    Task SaveAsync(int userId, DateOnly month, Action<Plan> change, object auditData, CancellationToken ct = default);
+    Task SaveAsync(int userId, DateOnly month, Action<Plan> change, object auditData,
+        CancellationToken ct = default, string action = AuditActions.PlanUpdated);
 }

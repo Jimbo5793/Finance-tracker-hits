@@ -16,4 +16,6 @@ public static class AuditActions
     public const string UserCreated = "user.created";
     public const string PrimaryCurrencyChanged = "user.primary_currency_changed";
     public const string PlanUpdated = "plan.updated";
+    public const string PlanCreated = "plan.created";
+    public const string PlanConfirmed = "plan.confirmed";
 }

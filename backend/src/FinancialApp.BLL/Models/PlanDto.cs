@@ -28,7 +28,8 @@ public record PlanDto(
     decimal? Spent,
     decimal? Received,
     decimal? Result,
-    string? Notice);
+    string? Notice,
+    bool Confirmed = false);
 
 /// <summary>One month that has a plan, for the list of plans. The amounts are the planned ones, in the primary currency.</summary>
 public record PlanListItemDto(string Month, decimal PlannedSpending, decimal ExpectedIncome, decimal? SavingsTarget);

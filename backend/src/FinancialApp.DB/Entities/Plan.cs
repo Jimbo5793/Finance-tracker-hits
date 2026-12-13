@@ -9,6 +9,8 @@ public class Plan
     public DateOnly Month { get; set; }
     /// <summary>How much the user wants to save this month. Null means "not set".</summary>
     public decimal? SavingsTarget { get; set; }
+    /// <summary>When the user confirmed the plan (the last step of the plan screen). Null means "not confirmed yet".</summary>
+    public DateTime? ConfirmedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

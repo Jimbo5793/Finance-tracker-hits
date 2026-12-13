@@ -26,6 +26,43 @@ public class PlansController(IPlanService service) : ControllerBase
 
         return Ok(await service.GetAllAsync(userId.Value, ct));
     }
+    
+    /// <summary>The plan of the current month. Without a plan the answer is 200 with "hasPlan": false. 409 without a primary currency.</summary>
+    [HttpGet("current")]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> GetCurrent(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.GetCurrentAsync(userId.Value, ct));
+    }
+
+    /// <summary>Creates the empty plan of the current month. If it exists, the existing plan is the answer (no second plan).</summary>
+    [HttpPost]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> Create(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.CreateCurrentAsync(userId.Value, ct));
+    }
+
+    /// <summary>Confirms the plan of a month ("confirmed": true). A month without a plan gets an empty confirmed one. 409 for a closed month.</summary>
+    [HttpPost("{month}/confirm")]
+    [ProducesResponseType<PlanDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PlanDto>> Confirm(string month, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        return this.ToActionResult(await service.ConfirmAsync(userId.Value, month, ct));
+    }
 
     /// <summary>
     /// The plan of a month with the spending and the result (income minus expenses). A month without a plan answers
