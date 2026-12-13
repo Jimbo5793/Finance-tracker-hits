@@ -39,6 +39,10 @@ namespace FinancialApp.DB.Migrations
                 .StartsAt(13000001L)
                 .HasMax(13999999L);
 
+            modelBuilder.HasSequence<int>("password_reset_codes_id_seq")
+                .StartsAt(21000001L)
+                .HasMax(21999999L);
+
             modelBuilder.HasSequence<int>("pending_signups_id_seq")
                 .StartsAt(18000001L)
                 .HasMax(18999999L);
@@ -434,6 +438,60 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_operations_transfer_wallets", "(type = 'transfer' AND to_wallet_id IS NOT NULL AND to_wallet_id <> wallet_id) OR (type <> 'transfer' AND to_wallet_id IS NULL)");
 
                             t.HasCheckConstraint("ck_operations_type", "type IN ('income', 'expense', 'transfer')");
+                        });
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.PasswordResetCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('password_reset_codes_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "password_reset_codes_id_seq");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_password_reset_codes_email");
+
+                    b.ToTable("password_reset_codes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_password_reset_codes_email_format", "email LIKE '%@%' AND char_length(email) <= 255");
+
+                            t.HasCheckConstraint("ck_password_reset_codes_failed_attempts", "failed_attempts BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("ck_password_reset_codes_id_range", "id BETWEEN 21000001 AND 21999999");
                         });
                 });
 

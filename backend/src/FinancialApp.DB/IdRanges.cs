@@ -34,4 +34,7 @@ public static class IdRanges
 
     public const int PlanItemsStart = 20000001;
     public const int PlanItemsEnd = 20999999;
+    
+    public const int PasswordResetCodesStart = 21000001;
+    public const int PasswordResetCodesEnd = 21999999;
 }

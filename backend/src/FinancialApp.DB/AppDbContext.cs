@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PendingSignup> PendingSignups => Set<PendingSignup>();
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
+    public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +37,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.HasSequence<int>("pending_signups_id_seq").StartsAt(IdRanges.PendingSignupsStart).HasMax(IdRanges.PendingSignupsEnd);
         modelBuilder.HasSequence<int>("plans_id_seq").StartsAt(IdRanges.PlansStart).HasMax(IdRanges.PlansEnd);
         modelBuilder.HasSequence<int>("plan_items_id_seq").StartsAt(IdRanges.PlanItemsStart).HasMax(IdRanges.PlanItemsEnd);
+        modelBuilder.HasSequence<int>("password_reset_codes_id_seq").StartsAt(IdRanges.PasswordResetCodesStart).HasMax(IdRanges.PasswordResetCodesEnd);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
