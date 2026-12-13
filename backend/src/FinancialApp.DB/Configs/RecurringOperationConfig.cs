@@ -29,6 +29,7 @@ public class RecurringOperationConfig : IEntityTypeConfiguration<RecurringOperat
             t.HasCheckConstraint("ck_recurring_operations_one_end", "ends_on IS NULL OR max_runs IS NULL");
             t.HasCheckConstraint("ck_recurring_operations_end_after_start", "ends_on IS NULL OR ends_on >= starts_on");
             t.HasCheckConstraint("ck_recurring_operations_max_runs", "max_runs IS NULL OR max_runs > 0");
+            t.HasCheckConstraint("ck_recurring_operations_runs_done", "runs_done >= 0");
         });
 
         b.HasKey(r => r.Id);
@@ -49,6 +50,7 @@ public class RecurringOperationConfig : IEntityTypeConfiguration<RecurringOperat
         b.Property(r => r.CountInPlan).HasColumnName("count_in_plan").HasDefaultValue(true);
         b.Property(r => r.IsActive).HasColumnName("is_active").HasDefaultValue(true);
         b.Property(r => r.LastRunOn).HasColumnName("last_run_on").HasColumnType("date");
+        b.Property(r => r.RunsDone).HasColumnName("runs_done").HasDefaultValue(0);
         b.Property(r => r.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").HasDefaultValueSql("now()");
         b.Property(r => r.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").HasDefaultValueSql("now()");
 

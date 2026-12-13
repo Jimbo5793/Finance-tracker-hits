@@ -784,6 +784,12 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_runs");
 
+                    b.Property<int>("RunsDone")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("runs_done");
+
                     b.Property<DateOnly>("StartsOn")
                         .HasColumnType("date")
                         .HasColumnName("starts_on");
@@ -847,6 +853,8 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_recurring_operations_max_runs", "max_runs IS NULL OR max_runs > 0");
 
                             t.HasCheckConstraint("ck_recurring_operations_one_end", "ends_on IS NULL OR max_runs IS NULL");
+
+                            t.HasCheckConstraint("ck_recurring_operations_runs_done", "runs_done >= 0");
 
                             t.HasCheckConstraint("ck_recurring_operations_subcategory_has_category", "subcategory_id IS NULL OR category_id IS NOT NULL");
 

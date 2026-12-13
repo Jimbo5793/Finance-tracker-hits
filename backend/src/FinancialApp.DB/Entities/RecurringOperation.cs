@@ -19,6 +19,7 @@ public class RecurringOperation
     public bool CountInPlan { get; set; } = true;
     public bool IsActive { get; set; } = true;
     public DateOnly? LastRunOn { get; set; }
+    public int RunsDone { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
@@ -26,4 +27,5 @@ public class RecurringOperation
     public Wallet? Wallet { get; set; }
     public Category? Category { get; set; }
     public Subcategory? Subcategory { get; set; }
+
 }

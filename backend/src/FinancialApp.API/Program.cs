@@ -68,6 +68,8 @@ builder.Services.AddBusiness();
 builder.Services.Configure<RateProviderOptions>(builder.Configuration.GetSection(RateProviderOptions.Section));
 builder.Services.Configure<RateJobOptions>(builder.Configuration.GetSection(RateJobOptions.Section));
 builder.Services.AddHostedService<NightlyRateJobService>();
+builder.Services.Configure<RecurringJobOptions>(builder.Configuration.GetSection(RecurringJobOptions.Section));
+builder.Services.AddHostedService<RecurringJobService>();
 builder.Services.Configure<SessionTimeoutOptions>(builder.Configuration.GetSection(SessionTimeoutOptions.Section));
 builder.Services.Configure<AppTimeOptions>(builder.Configuration.GetSection(AppTimeOptions.Section));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));
@@ -117,5 +119,4 @@ app.MapControllers();
 
 app.Run();
 
-// Lets the integration tests start the app (WebApplicationFactory<Program>).
 public partial class Program { }

@@ -213,9 +213,15 @@ public class RecurringOperationService(
         DateOnly.TryParseExact(value.Trim(), OperationService.DateFormat, CultureInfo.InvariantCulture,
             DateTimeStyles.None, out date);
 
-    private static RecurringOperationDto ToDto(RecurringOperation r, DateOnly today) => new(
-        r.Id, r.WalletId, r.Type, r.Title, r.Amount, r.CategoryId, r.SubcategoryId, r.IsMandatory, r.Comment,
-        r.DayOfMonth, r.StartsOn, r.EndsOn, r.MaxRuns, r.CountInPlan, r.IsActive,
-        r.IsActive ? RecurringSchedule.NextRunOn(r.StartsOn, r.DayOfMonth, r.EndsOn, r.LastRunOn, today) : null,
-        r.LastRunOn);
+    private static RecurringOperationDto ToDto(RecurringOperation r, DateOnly today)
+    {
+        var madeAllRuns = r.MaxRuns is { } maxRuns && r.RunsDone >= maxRuns;
+        return new RecurringOperationDto(
+            r.Id, r.WalletId, r.Type, r.Title, r.Amount, r.CategoryId, r.SubcategoryId, r.IsMandatory, r.Comment,
+            r.DayOfMonth, r.StartsOn, r.EndsOn, r.MaxRuns, r.CountInPlan, r.IsActive,
+            r.IsActive && !madeAllRuns
+                ? RecurringSchedule.NextRunOn(r.StartsOn, r.DayOfMonth, r.EndsOn, r.LastRunOn, today)
+                : null,
+            r.LastRunOn, r.RunsDone);
+    }
 }

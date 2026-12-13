@@ -33,6 +33,7 @@ public static class BllServiceExtensions
         services.AddScoped<IPlanService, PlanService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IRecurringOperationService, RecurringOperationService>();
+        services.AddScoped<IRecurringJob, RecurringJob>();
         return services;
     }
 }

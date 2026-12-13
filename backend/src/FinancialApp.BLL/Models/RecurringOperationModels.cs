@@ -37,4 +37,5 @@ public record RecurringOperationDto(
     bool CountInPlan,
     bool Active,
     DateOnly? NextRunOn,
-    DateOnly? LastRunOn);
+    DateOnly? LastRunOn,
+    int RunsDone);
