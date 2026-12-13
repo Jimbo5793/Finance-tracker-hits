@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
+    public DbSet<RecurringOperation> RecurringOperations => Set<RecurringOperation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -38,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.HasSequence<int>("plans_id_seq").StartsAt(IdRanges.PlansStart).HasMax(IdRanges.PlansEnd);
         modelBuilder.HasSequence<int>("plan_items_id_seq").StartsAt(IdRanges.PlanItemsStart).HasMax(IdRanges.PlanItemsEnd);
         modelBuilder.HasSequence<int>("password_reset_codes_id_seq").StartsAt(IdRanges.PasswordResetCodesStart).HasMax(IdRanges.PasswordResetCodesEnd);
+        modelBuilder.HasSequence<int>("recurring_operations_id_seq").StartsAt(IdRanges.RecurringOperationsStart).HasMax(IdRanges.RecurringOperationsEnd);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -57,6 +59,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         foreach (var e in ChangeTracker.Entries<Wallet>().Where(e => e.State == EntityState.Modified))
             e.Entity.UpdatedAt = DateTime.UtcNow;
         foreach (var e in ChangeTracker.Entries<Plan>().Where(e => e.State == EntityState.Modified))
+            e.Entity.UpdatedAt = DateTime.UtcNow;
+        foreach (var e in ChangeTracker.Entries<RecurringOperation>().Where(e => e.State == EntityState.Modified))
             e.Entity.UpdatedAt = DateTime.UtcNow;
     }
 }

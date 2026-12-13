@@ -34,6 +34,8 @@ public class OperationConfig : IEntityTypeConfiguration<Operation>
             t.HasCheckConstraint("ck_operations_conversion_together",
                 "(to_amount IS NULL AND exchange_rate IS NULL AND rate_date IS NULL) OR " +
                 $"(type = '{OperationTypes.Transfer}' AND to_amount IS NOT NULL AND exchange_rate IS NOT NULL AND rate_date IS NOT NULL)");
+            t.HasCheckConstraint("ck_operations_recurring_has_date",
+                "recurring_operation_id IS NULL OR scheduled_for IS NOT NULL");
         });
 
         b.HasKey(o => o.Id);
@@ -53,10 +55,14 @@ public class OperationConfig : IEntityTypeConfiguration<Operation>
         b.Property(o => o.ToAmount).HasColumnName("to_amount").HasColumnType("numeric(18,2)");
         b.Property(o => o.ConversionRate).HasColumnName("exchange_rate").HasColumnType("numeric(18,8)");
         b.Property(o => o.RateDate).HasColumnName("rate_date").HasColumnType("date");
+        b.Property(o => o.RecurringOperationId).HasColumnName("recurring_operation_id");
+        b.Property(o => o.ScheduledFor).HasColumnName("scheduled_for").HasColumnType("date");
 
         b.HasOne(o => o.Wallet).WithMany().HasForeignKey(o => o.WalletId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(o => o.ToWallet).WithMany().HasForeignKey(o => o.ToWalletId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(o => o.Category).WithMany().HasForeignKey(o => o.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(o => o.RecurringOperation).WithMany().HasForeignKey(o => o.RecurringOperationId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         b.HasOne(o => o.Subcategory).WithMany()
             .HasForeignKey(o => new { o.SubcategoryId, o.CategoryId })
@@ -67,5 +73,8 @@ public class OperationConfig : IEntityTypeConfiguration<Operation>
         b.HasIndex(o => o.ToWalletId).HasDatabaseName("ix_operations_to_wallet");
         b.HasIndex(o => o.CategoryId).HasDatabaseName("ix_operations_category");
         b.HasIndex(o => o.SubcategoryId).HasDatabaseName("ix_operations_subcategory");
+        b.HasIndex(o => new { o.RecurringOperationId, o.ScheduledFor }).IsUnique()
+            .HasFilter("recurring_operation_id IS NOT NULL")
+            .HasDatabaseName("ux_operations_recurring_date");
     }
 }

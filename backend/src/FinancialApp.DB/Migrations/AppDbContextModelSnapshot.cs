@@ -59,6 +59,10 @@ namespace FinancialApp.DB.Migrations
                 .StartsAt(17000001L)
                 .HasMax(17999999L);
 
+            modelBuilder.HasSequence<int>("recurring_operations_id_seq")
+                .StartsAt(22000001L)
+                .HasMax(22999999L);
+
             modelBuilder.HasSequence<int>("subcategories_id_seq")
                 .StartsAt(15000001L)
                 .HasMax(15999999L);
@@ -363,6 +367,14 @@ namespace FinancialApp.DB.Migrations
                         .HasColumnType("date")
                         .HasColumnName("rate_date");
 
+                    b.Property<int?>("RecurringOperationId")
+                        .HasColumnType("integer")
+                        .HasColumnName("recurring_operation_id");
+
+                    b.Property<DateOnly?>("ScheduledFor")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_for");
+
                     b.Property<int?>("SubcategoryId")
                         .HasColumnType("integer")
                         .HasColumnName("subcategory_id");
@@ -406,6 +418,11 @@ namespace FinancialApp.DB.Migrations
                     b.HasIndex("ToWalletId")
                         .HasDatabaseName("ix_operations_to_wallet");
 
+                    b.HasIndex("RecurringOperationId", "ScheduledFor")
+                        .IsUnique()
+                        .HasDatabaseName("ux_operations_recurring_date")
+                        .HasFilter("recurring_operation_id IS NOT NULL");
+
                     b.HasIndex("SubcategoryId", "CategoryId");
 
                     b.HasIndex("WalletId", "OccurredAt")
@@ -424,6 +441,8 @@ namespace FinancialApp.DB.Migrations
                             t.HasCheckConstraint("ck_operations_id_range", "id BETWEEN 13000001 AND 13999999");
 
                             t.HasCheckConstraint("ck_operations_mandatory", "(type = 'expense' AND is_mandatory IS NOT NULL) OR (type <> 'expense' AND is_mandatory IS NULL)");
+
+                            t.HasCheckConstraint("ck_operations_recurring_has_date", "recurring_operation_id IS NULL OR scheduled_for IS NOT NULL");
 
                             t.HasCheckConstraint("ck_operations_subcategory_has_category", "subcategory_id IS NULL OR category_id IS NOT NULL");
 
@@ -704,6 +723,139 @@ namespace FinancialApp.DB.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FinancialApp.DB.Entities.RecurringOperation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('recurring_operations_id_seq')");
+
+                    NpgsqlPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"), "recurring_operations_id_seq");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("integer")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("comment");
+
+                    b.Property<bool>("CountInPlan")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("count_in_plan");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("DayOfMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_month");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool?>("IsMandatory")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_mandatory");
+
+                    b.Property<DateOnly?>("LastRunOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_run_on");
+
+                    b.Property<int?>("MaxRuns")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_runs");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<int?>("SubcategoryId")
+                        .HasColumnType("integer")
+                        .HasColumnName("subcategory_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("WalletId")
+                        .HasColumnType("integer")
+                        .HasColumnName("wallet_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("WalletId")
+                        .HasDatabaseName("ix_recurring_operations_wallet");
+
+                    b.HasIndex("SubcategoryId", "CategoryId");
+
+                    b.HasIndex("UserId", "IsActive")
+                        .HasDatabaseName("ix_recurring_operations_user_active");
+
+                    b.ToTable("recurring_operations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recurring_operations_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_recurring_operations_comment_length", "char_length(comment) <= 200");
+
+                            t.HasCheckConstraint("ck_recurring_operations_day", "day_of_month BETWEEN 1 AND 31");
+
+                            t.HasCheckConstraint("ck_recurring_operations_end_after_start", "ends_on IS NULL OR ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_recurring_operations_id_range", "id BETWEEN 22000001 AND 22999999");
+
+                            t.HasCheckConstraint("ck_recurring_operations_mandatory", "(type = 'expense' AND is_mandatory IS NOT NULL) OR (type <> 'expense' AND is_mandatory IS NULL)");
+
+                            t.HasCheckConstraint("ck_recurring_operations_max_runs", "max_runs IS NULL OR max_runs > 0");
+
+                            t.HasCheckConstraint("ck_recurring_operations_one_end", "ends_on IS NULL OR max_runs IS NULL");
+
+                            t.HasCheckConstraint("ck_recurring_operations_subcategory_has_category", "subcategory_id IS NULL OR category_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_recurring_operations_title_length", "char_length(title) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_recurring_operations_type", "type IN ('income', 'expense')");
+                        });
+                });
+
             modelBuilder.Entity("FinancialApp.DB.Entities.Subcategory", b =>
                 {
                     b.Property<int>("Id")
@@ -917,6 +1069,11 @@ namespace FinancialApp.DB.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("FinancialApp.DB.Entities.RecurringOperation", "RecurringOperation")
+                        .WithMany()
+                        .HasForeignKey("RecurringOperationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("FinancialApp.DB.Entities.Wallet", "ToWallet")
                         .WithMany()
                         .HasForeignKey("ToWalletId")
@@ -935,6 +1092,8 @@ namespace FinancialApp.DB.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Category");
+
+                    b.Navigation("RecurringOperation");
 
                     b.Navigation("Subcategory");
 
@@ -971,6 +1130,40 @@ namespace FinancialApp.DB.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("FinancialApp.DB.Entities.RecurringOperation", b =>
+                {
+                    b.HasOne("FinancialApp.DB.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FinancialApp.DB.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FinancialApp.DB.Entities.Wallet", "Wallet")
+                        .WithMany()
+                        .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinancialApp.DB.Entities.Subcategory", "Subcategory")
+                        .WithMany()
+                        .HasForeignKey("SubcategoryId", "CategoryId")
+                        .HasPrincipalKey("Id", "ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Subcategory");
+
+                    b.Navigation("User");
+
+                    b.Navigation("Wallet");
                 });
 
             modelBuilder.Entity("FinancialApp.DB.Entities.Subcategory", b =>

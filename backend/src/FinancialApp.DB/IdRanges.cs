@@ -37,4 +37,7 @@ public static class IdRanges
     
     public const int PasswordResetCodesStart = 21000001;
     public const int PasswordResetCodesEnd = 21999999;
+    
+    public const int RecurringOperationsStart = 22000001;
+    public const int RecurringOperationsEnd = 22999999;
 }

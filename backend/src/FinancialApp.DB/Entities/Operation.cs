@@ -20,9 +20,12 @@ public class Operation
     public decimal? ToAmount { get; set; }
     public decimal? ConversionRate { get; set; }
     public DateOnly? RateDate { get; set; }
+    public int? RecurringOperationId { get; set; }
+    public DateOnly? ScheduledFor { get; set; }
 
     public Wallet? Wallet { get; set; }
     public Wallet? ToWallet { get; set; }
     public Category? Category { get; set; }
     public Subcategory? Subcategory { get; set; }
+    public RecurringOperation? RecurringOperation { get; set; }
 }
