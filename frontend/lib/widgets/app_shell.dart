@@ -34,6 +34,7 @@ class _NavItem {
 /// Sidebar entries. Add the Categories screen here later.
 const _navItems = [
   _NavItem(AppStrings.navWallets, Icons.account_balance_wallet_outlined, '/wallets'),
+  _NavItem(AppStrings.navStatistics, Icons.bar_chart, '/statistics'),
 ];
 
 /// Sidebar + top bar. Built once by the router, every page is shown inside it.
@@ -52,6 +53,12 @@ class AppShell extends StatelessWidget {
   });
 
   List<Breadcrumb> _breadcrumbs(BuildContext context) {
+    if (location.startsWith('/statistics')) {
+      return const [
+        Breadcrumb(AppStrings.breadcrumbDashboard),
+        Breadcrumb(AppStrings.navStatistics),
+      ];
+    }
     final detail = RegExp(r'^/wallets/(\d+)(/categories)?$').firstMatch(location);
     if (detail == null) {
       return const [

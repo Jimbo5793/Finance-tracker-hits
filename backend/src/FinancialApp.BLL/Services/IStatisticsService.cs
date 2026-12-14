@@ -15,4 +15,7 @@ public interface IStatisticsService
 
     /// <summary>The spending of a month by category and subcategory, in the primary currency.</summary>
     Task<ServiceResult<MonthSpendingDto>> GetSpendingAsync(int userId, DateOnly month, CancellationToken ct = default);
+
+    Task<ServiceResult<MonthIncomeDto>> GetIncomeAsync(int userId, DateOnly month, CancellationToken ct = default);
+    Task<ServiceResult<YearOverviewDto>> GetYearAsync(int userId, int year, CancellationToken ct = default);
 }

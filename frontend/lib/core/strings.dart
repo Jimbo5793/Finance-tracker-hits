@@ -430,5 +430,31 @@ class AppStrings {
   static String totalNotConverted(String names) =>
       'There is no exchange rate for: $names. A total that leaves a wallet out would be wrong, so none is shown.';
 
+  // Statistics
+  static const navStatistics = 'Statistics';
+  static const statsTitle = 'Statistics';
+  static const statsMonthlySummary = 'Monthly summary';
+  static const statsCategoryBreakdown = 'Category breakdown';
+  static const statsIncome = 'Income';
+  static const statsExpenses = 'Expenses';
+  static const statsResult = 'Result';
+  static const statsExpensesByCategory = 'Expenses by category';
+  static const statsIncomeByCategory = 'Income by category';
+  static const statsNoExpenses = 'No expenses this month.';
+  static const statsNoIncome = 'No income this month.';
+  static const statsYearOverview = 'Year overview';
+  static const statsViewing = 'Viewing';
+  static const statsInProgress = 'In progress';
+  static const statsYtdIncome = 'Total income · year to date';
+  static const statsYtdExpenses = 'Total expenses · year to date';
+  static const statsNetThisYear = 'Total net this year';
+  static const statsPositiveMonths = 'Positive months';
+  static const statsBestMonth = 'Best month';
+  static const statsAvgSpending = 'Avg. monthly spending';
+  static const statsLoading = 'Loading...';
+  static const statsLoadFailed = 'Could not load this section.';
+  static String statsCategories(int n) => '$n ${n == 1 ? 'category' : 'categories'}';
+  static String statsTransactions(int n) => '$n ${n == 1 ? 'transaction' : 'transactions'}';
+  static String statsOf(int a, int b) => '$a of $b';
 
 }

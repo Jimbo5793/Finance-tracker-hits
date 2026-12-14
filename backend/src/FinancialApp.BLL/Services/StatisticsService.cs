@@ -72,15 +72,74 @@ public class StatisticsService(
                 var subcategories = g
                     .Where(o => o.Operation.SubcategoryId is not null)
                     .GroupBy(o => o.Operation.SubcategoryId!.Value)
-                    .Select(s => new SubcategorySpendingDto(s.Key, s.First().Operation.SubcategoryName!, s.Sum(o => o.Amount)))
+                    .Select(s => new SubcategorySpendingDto(s.Key, s.First().Operation.SubcategoryName!, s.Sum(o => o.Amount), s.Count()))
                     .OrderByDescending(s => s.Total).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 return new CategorySpendingDto(g.Key, first.CategoryName ?? NoCategoryName, first.CategoryIcon,
-                    g.Sum(o => o.Amount), subcategories);
+                    g.Sum(o => o.Amount), subcategories, g.Count());
             })
             .OrderByDescending(c => c.Total).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return ServiceResult<MonthSpendingDto>.Ok(new MonthSpendingDto(Months.ToText(f.Month), f.Currency, f.TotalExpenses, categories));
+        return ServiceResult<MonthSpendingDto>.Ok(
+            new MonthSpendingDto(Months.ToText(f.Month), f.Currency, f.TotalExpenses, categories, f.Expenses.Count));
+    }
+
+    public async Task<ServiceResult<MonthIncomeDto>> GetIncomeAsync(int userId, DateOnly month, CancellationToken ct = default)
+    {
+        var figures = await GetMonthFiguresAsync(userId, month, ct);
+        if (figures.Status != ResultStatus.Ok)
+            return new ServiceResult<MonthIncomeDto>(figures.Status, Message: figures.Message);
+
+        var f = figures.Value!;
+        var categories = f.Incomes
+            .GroupBy(o => o.Operation.CategoryId)
+            .Select(g =>
+            {
+                var first = g.First().Operation;
+                return new CategoryIncomeDto(g.Key, first.CategoryName ?? NoCategoryName, first.CategoryIcon,
+                    g.Sum(o => o.Amount), g.Count());
+            })
+            .OrderByDescending(c => c.Total).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return ServiceResult<MonthIncomeDto>.Ok(
+            new MonthIncomeDto(Months.ToText(f.Month), f.Currency, f.TotalIncome, f.Incomes.Count, categories));
+    }
+
+    public async Task<ServiceResult<YearOverviewDto>> GetYearAsync(int userId, int year, CancellationToken ct = default)
+    {
+        var perMonth = new List<(DateOnly First, MonthSummaryDto Summary)>();
+        var currency = "";
+        for (var m = 1; m <= 12; m++)
+        {
+            var first = new DateOnly(year, m, 1);
+            var figures = await GetMonthFiguresAsync(userId, first, ct);
+            if (figures.Status != ResultStatus.Ok)
+                return new ServiceResult<YearOverviewDto>(figures.Status, Message: figures.Message);
+
+            currency = figures.Value!.Currency;
+            perMonth.Add((first, ToSummary(figures.Value!)));
+        }
+
+        // The totals include the month in progress. Positive months, the best month
+        // and the average spending count closed months only.
+        var closed = perMonth.Where(p => months.IsClosed(p.First)).Select(p => p.Summary).ToList();
+        var best = closed.Count == 0 ? null : closed.MaxBy(s => s.Result);
+
+        var totalIncome = perMonth.Sum(p => p.Summary.Income);
+        var totalExpenses = perMonth.Sum(p => p.Summary.Expenses);
+
+        return ServiceResult<YearOverviewDto>.Ok(new YearOverviewDto(
+            year,
+            currency,
+            perMonth.Select(p => p.Summary).ToList(),
+            totalIncome,
+            totalExpenses,
+            totalIncome - totalExpenses,
+            closed.Count(s => s.Result > 0),
+            closed.Count,
+            best is null ? null : new BestMonthDto(best.Month, best.Result),
+            closed.Count == 0 ? 0 : Math.Round(closed.Sum(s => s.Expenses) / closed.Count, 2)));
     }
 }

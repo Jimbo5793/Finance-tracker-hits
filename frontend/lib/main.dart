@@ -13,6 +13,7 @@ import 'data/operation_repository.dart';
 import 'data/wallet_repository.dart';
 import 'data/session_expiry.dart';
 import 'data/settings_repository.dart';
+import 'data/statistics_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +33,7 @@ class FinanceTrackerApp extends StatefulWidget {
   final OperationRepository? operationRepository;
   final CategoryRepository? categoryRepository;
   final SettingsRepository? settingsRepository;
+  final StatisticsRepository? statisticsRepository;
 
   const FinanceTrackerApp({
     super.key,
@@ -42,6 +44,7 @@ class FinanceTrackerApp extends StatefulWidget {
     this.operationRepository,
     this.categoryRepository,
     this.settingsRepository,
+    this.statisticsRepository,
   });
 
   @override
@@ -104,6 +107,12 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
           SettingsRepository(
             baseUrl: baseUrl, 
             tokenProvider: token, 
+            client: client,
+          ),
+      statistics: widget.statisticsRepository ??
+          StatisticsRepository(
+            baseUrl: baseUrl,
+            tokenProvider: token,
             client: client,
           ),
     );

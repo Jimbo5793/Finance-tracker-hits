@@ -8,7 +8,9 @@ import 'data/category_repository.dart';
 import 'data/operation_repository.dart';
 import 'data/wallet_repository.dart';
 import 'data/settings_repository.dart';
+import 'data/statistics_repository.dart';
 import 'models/wallet.dart';
+import 'screens/statistics_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/wallet_details_screen.dart';
 import 'screens/wallets_screen.dart';
@@ -27,6 +29,7 @@ GoRouter buildRouter({
   required CategoryRepository categories,
   required GlobalKey<NavigatorState> navigatorKey,
   required SettingsRepository settings,
+  required StatisticsRepository statistics,
 }) {
   final shell = ShellController();
   Future<void> logOut() async {
@@ -89,6 +92,12 @@ GoRouter buildRouter({
                 categoryRepository: categories,
                 settings: settings,
               ),
+            ),
+          ),
+            GoRoute(
+            path: '/statistics',
+            pageBuilder: (context, state) => NoTransitionPage(
+              child: StatisticsScreen(repository: statistics),
             ),
           ),
           GoRoute(
