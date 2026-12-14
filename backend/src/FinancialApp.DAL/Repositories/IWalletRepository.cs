@@ -20,10 +20,10 @@ public interface IWalletRepository
     Task<int> CountOperationsAsync(int walletId, CancellationToken ct = default);
 
     /// <summary>
-    /// Saves the new name and currency with an audit log entry holding the old and the new values, in one transaction.
+    /// Saves the new name, currency and starting balance with an audit log entry holding the old and the new values, in one transaction.
     /// Throws <see cref="WalletNameTakenException"/> if the user already has a wallet with that name.
     /// </summary>
-    Task UpdateWithAuditAsync(Wallet old, string name, string currency, CancellationToken ct = default);
+    Task UpdateWithAuditAsync(Wallet old, string name, string currency, decimal startingBalance, CancellationToken ct = default);
 
     /// <summary>
     /// Deletes the wallet and writes an audit log entry with its values, in one transaction, but only while it has

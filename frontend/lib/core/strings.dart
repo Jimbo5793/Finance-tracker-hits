@@ -457,4 +457,30 @@ class AppStrings {
   static String statsTransactions(int n) => '$n ${n == 1 ? 'transaction' : 'transactions'}';
   static String statsOf(int a, int b) => '$a of $b';
 
+  // --- Edit and delete wallet
+  static const walletMenuEdit = 'Edit';
+  static const walletMenuDelete = 'Delete';
+  static const editWalletTitle = 'Edit wallet details';
+  static const fieldNameRequired = 'Name';
+  static const errorNameRequired = 'Enter a name.';
+  static const helperNameEdit = 'Maximum 50 characters. Names must be unique.';
+  static String walletCurrencyLocked(int n) =>
+      'This wallet has $n ${n == 1 ? 'operation' : 'operations'}, so its currency cannot be changed.';
+  static const walletCurrencyLockedGeneric =
+      'This wallet has operations, so its currency cannot be changed.';
+  static const changesSaved = 'Changes saved successfully';
+  static const deleteWalletTitle = 'Delete Wallet';
+  static const deleteWalletMessage =
+      'Are you sure you want to delete this wallet? This action cannot be undone.';
+  static const walletHasOperations = 'This wallet has operations, so it cannot be deleted.';
+  static const deleteWalletFailed = 'Could not delete the wallet. Please try again.';
+  static const walletGone = 'This wallet no longer exists.';
+  static const deleteAction = 'Delete';
+  static const closeAction = 'Close';
+  static String walletDeleted(String name) => '$name was deleted successfully.';
+  static String walletBalanceLocked(int n) =>
+      'This wallet has $n ${n == 1 ? 'operation' : 'operations'}, so its starting balance cannot be changed.';
+  static const walletBalanceLockedGeneric =
+      'This wallet has operations, so its starting balance cannot be changed.';
+
 }

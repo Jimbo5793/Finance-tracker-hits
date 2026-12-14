@@ -24,7 +24,7 @@ public class WalletService(
         var balanceById = await balances.GetBalancesAsync(list, ct);
 
         return list
-            .Select(w => new WalletDto(w.Id, w.Name, w.Type, w.CurrencyCode, balanceById[w.Id]))
+            .Select(w => new WalletDto(w.Id, w.Name, w.Type, w.CurrencyCode, balanceById[w.Id], w.StartingBalance))
             .ToList();
     }
 
@@ -101,7 +101,7 @@ public class WalletService(
 
         var balanceById = await balances.GetBalancesAsync([wallet], ct);
         return CreateWalletResult.Created(
-            new WalletDto(wallet.Id, wallet.Name, wallet.Type, wallet.CurrencyCode, balanceById[wallet.Id]));
+            new WalletDto(wallet.Id, wallet.Name, wallet.Type, wallet.CurrencyCode, balanceById[wallet.Id], wallet.StartingBalance));
     }
 
     public const string NotFoundMessage = "Wallet not found.";
@@ -133,21 +133,33 @@ public class WalletService(
         if (request.Currency is not null)
             currency = await ValidateCurrencyAsync(request.Currency, errors.Add, ct) ?? wallet.CurrencyCode;
 
+        decimal? startingBalance = null;
+        if (request.StartingBalance is { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) })
+            startingBalance = ValidateStartingBalance(request.StartingBalance, errors.Add);
+
         if (errors.Any)
             return ServiceResult<WalletDto>.Invalid(errors.ToDictionary());
 
-        if (currency != wallet.CurrencyCode)
+        var currencyChanged = currency != wallet.CurrencyCode;
+        var balanceChanged = startingBalance is not null && startingBalance != wallet.StartingBalance;
+
+        if (currencyChanged || balanceChanged)
         {
             var count = await wallets.CountOperationsAsync(wallet.Id, ct);
             if (count > 0)
-                return ServiceResult<WalletDto>.Refused(
-                    $"The currency of \"{wallet.Name}\" cannot be changed because the wallet has {Operations(count)}. " +
-                    "Its amounts are in " + wallet.CurrencyCode + ".");
+            {
+                return ServiceResult<WalletDto>.Refused(currencyChanged
+                    ? $"The currency of \"{wallet.Name}\" cannot be changed because the wallet has {Operations(count)}. " +
+                    "Its amounts are in " + wallet.CurrencyCode + "."
+                    : $"The starting balance of \"{wallet.Name}\" cannot be changed because the wallet has {Operations(count)}.");
+            }
         }
+
+        var newStartingBalance = startingBalance ?? wallet.StartingBalance;
 
         try
         {
-            await wallets.UpdateWithAuditAsync(wallet, name, currency, ct);
+            await wallets.UpdateWithAuditAsync(wallet, name, currency, newStartingBalance, ct);
         }
         catch (WalletNameTakenException)
         {
@@ -156,8 +168,10 @@ public class WalletService(
 
         wallet.Name = name;
         wallet.CurrencyCode = currency;
+        wallet.StartingBalance = newStartingBalance;   // before GetBalancesAsync, so the balance uses the new value
         var balanceById = await balances.GetBalancesAsync([wallet], ct);
-        return ServiceResult<WalletDto>.Ok(new WalletDto(wallet.Id, wallet.Name, wallet.Type, wallet.CurrencyCode, balanceById[wallet.Id]));
+        return ServiceResult<WalletDto>.Ok(new WalletDto(
+            wallet.Id, wallet.Name, wallet.Type, wallet.CurrencyCode, balanceById[wallet.Id], wallet.StartingBalance));
     }
 
     public async Task<ServiceResult<bool>> DeleteAsync(int userId, int walletId, CancellationToken ct = default)

@@ -4,6 +4,7 @@ class Wallet {
   final String type;
   final String currency;
   final double balance;
+  final double? startingBalance;
 
   const Wallet({
     required this.id,
@@ -11,6 +12,7 @@ class Wallet {
     required this.type,
     required this.currency,
     required this.balance,
+    this.startingBalance,
   });
 
   factory Wallet.fromJson(Map<String, dynamic> json) => Wallet(
@@ -19,5 +21,6 @@ class Wallet {
     type: json['type'] as String,
     currency: json['currency'] as String,
     balance: (json['balance'] as num).toDouble(),
+    startingBalance: (json['startingBalance'] as num?)?.toDouble(),
   );
 }

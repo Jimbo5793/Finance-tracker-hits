@@ -4,6 +4,7 @@ import '../core/colors.dart';
 import '../core/strings.dart';
 import '../models/wallet.dart';
 import '../utils/money.dart';
+import 'wallet_card_menu.dart';
 
 const double walletCardWidth = 372;
 const double walletCardHeight = 246;
@@ -14,6 +15,8 @@ class WalletCard extends StatelessWidget {
   final bool highlighted;
 
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;  
 
   const WalletCard({
     super.key,
@@ -21,6 +24,8 @@ class WalletCard extends StatelessWidget {
     this.width,
     this.highlighted = false,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
   });
 
   static String typeLabel(String type) {
@@ -115,6 +120,8 @@ class WalletCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onEdit != null || onDelete != null)
+                WalletCardMenu(onEdit: onEdit, onDelete: onDelete),              
             ],
           ),
           const SizedBox(height: 22),

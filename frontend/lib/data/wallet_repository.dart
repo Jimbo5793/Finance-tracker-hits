@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../models/currency.dart';
 import '../models/wallet.dart';
 import '../models/wallet_total.dart';
+import 'api_errors.dart';
 
 class WalletLoadException implements Exception {
   final String message;
@@ -29,6 +30,23 @@ class CreateWalletException implements Exception {
 
 class WalletTotalException implements Exception {
   const WalletTotalException();
+}
+
+/// A wallet could not be changed or deleted.
+/// 400: [fieldErrors] (keys lower-case, e.g. "name").
+/// 409 or 404: [message] is the backend's own sentence
+/// ("... has 3 operations ..."). Everything else: no data, a general failure.
+class WalletChangeException implements Exception {
+  final int? statusCode;
+  final Map<String, List<String>> fieldErrors;
+  final String? message;
+  const WalletChangeException({
+    this.statusCode,
+    this.fieldErrors = const {},
+    this.message,
+  });
+  bool get isConflict => statusCode == 409;
+  bool get isNotFound => statusCode == 404;
 }
 
 class WalletRepository {
@@ -156,7 +174,67 @@ class WalletRepository {
       throw const CreateWalletException();
     }
   }
+  
+  /// PUT /wallets/{id}. A null value is left out and stays as it is.
+  Future<Wallet> updateWallet(
+    int id, {
+    String? name,
+    String? currency,
+    double? startingBalance,
+  }) async {
+    try {
+      final response = await _client
+          .put(
+            Uri.parse('$baseUrl/wallets/$id'),
+            headers: {...await _headers(), 'Content-Type': 'application/json'},
+            body: jsonEncode({
+              if (name != null) 'name': name,
+              if (currency != null) 'currency': currency,
+              // a JSON number, the backend rejects strings here
+              if (startingBalance != null) 'startingBalance': startingBalance,
+            }),
+          )
+          .timeout(_timeout);
 
+      if (response.statusCode == 200) {
+        return Wallet.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      }
+      throw _changeFailure(response);
+    } on WalletChangeException {
+      rethrow;
+    } catch (e) {
+      debugPrint('Update wallet failed: $e');
+      throw const WalletChangeException();
+    }
+  }
+
+  /// DELETE /wallets/{id}. 409 when the wallet has operations.
+  Future<void> deleteWallet(int id) async {
+    try {
+      final response = await _client
+          .delete(Uri.parse('$baseUrl/wallets/$id'), headers: await _headers())
+          .timeout(_timeout);
+
+      if (response.statusCode == 204 || response.statusCode == 200) return;
+      throw _changeFailure(response);
+    } on WalletChangeException {
+      rethrow;
+    } catch (e) {
+      debugPrint('Delete wallet failed: $e');
+      throw const WalletChangeException();
+    }
+  }
+
+  WalletChangeException _changeFailure(http.Response response) {
+    final code = response.statusCode;
+    return WalletChangeException(
+      statusCode: code,
+      fieldErrors: code == 400 ? parseFieldErrors(response.body) : const {},
+      message: (code == 409 || code == 404) ? parseTitle(response.body) : null,
+    );
+  }
   /// Reads {"errors": {"name": ["..."], ...}} from the backend's 400 answer.
   Map<String, List<String>> _parseFieldErrors(String body) {
     try {

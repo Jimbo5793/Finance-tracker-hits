@@ -24,6 +24,8 @@ import '../widgets/secondary_button.dart';
 import 'record_expense_dialog.dart';
 import 'record_income_dialog.dart';
 import 'create_wallet_dialog.dart';
+import 'delete_wallet_dialog.dart';
+import 'edit_wallet_dialog.dart';
 
 enum _LoadState { loading, error, empty, loaded }
 
@@ -66,8 +68,10 @@ class _WalletsScreenState extends State<WalletsScreen> {
   /// Only the newest total request may change the screen.
   int _totalRequest = 0;
 
-  /// The wallet that was just created. Drives the green banner and card highlight.
-  Wallet? _createdWallet;
+  /// The green line under the header ("created", "saved", "deleted") and the
+  /// card that is highlighted with it.
+  String? _notice;
+  int? _highlightId;
   Timer? _bannerTimer;
 
   @override
@@ -85,7 +89,8 @@ class _WalletsScreenState extends State<WalletsScreen> {
   Future<void> _load() async {
     setState(() {
       _state = _LoadState.loading;
-      _createdWallet = null;
+      _notice = null;
+      _highlightId = null;
     });
     try {
       final wallets = await widget.repository.getWallets();
@@ -192,14 +197,64 @@ class _WalletsScreenState extends State<WalletsScreen> {
     setState(() {
       _wallets = [..._wallets, created]; // backend lists oldest first
       _state = _LoadState.loaded;
-      _createdWallet = created;
     });
+    _showNotice(AppStrings.walletCreated(created.name), highlight: created.id);
     unawaited(_loadTotal()); // the new wallet is part of the total
+  }
 
+  void _showNotice(String text, {int? highlight}) {
+    setState(() {
+      _notice = text;
+      _highlightId = highlight;
+    });
     _bannerTimer?.cancel();
     _bannerTimer = Timer(const Duration(seconds: 6), () {
-      if (mounted) setState(() => _createdWallet = null);
+      if (mounted) {
+        setState(() {
+          _notice = null;
+          _highlightId = null;
+        });
+      }
     });
+  }
+
+  Future<void> _editWallet(Wallet wallet) async {
+    final saved = await showDialog<Wallet>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: AppColors.scrim,
+      builder: (_) => EditWalletDialog(
+        repository: widget.repository,
+        operations: widget.operationRepository,
+        wallet: wallet,
+      ),
+    );
+    if (saved == null || !mounted) return; // cancelled, or nothing changed
+
+    setState(() {
+      _wallets = [for (final w in _wallets) w.id == saved.id ? saved : w];
+    });
+    _showNotice(AppStrings.changesSaved, highlight: saved.id);
+    unawaited(_loadTotal()); // a changed currency changes the total
+  }
+
+  Future<void> _deleteWallet(Wallet wallet) async {
+    final deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: AppColors.scrim,
+      builder: (_) =>
+          DeleteWalletDialog(repository: widget.repository, wallet: wallet),
+    );
+    if (deleted != true || !mounted) return;
+
+    final left = _wallets.where((w) => w.id != wallet.id).toList();
+    setState(() {
+      _wallets = left;
+      _state = left.isEmpty ? _LoadState.empty : _LoadState.loaded;
+    });
+    _showNotice(AppStrings.walletDeleted(wallet.name));
+    unawaited(_loadTotal());
   }
 
   @override
@@ -261,6 +316,10 @@ class _WalletsScreenState extends State<WalletsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_notice != null) ...[
+              _SuccessBanner(message: _notice!),
+              const SizedBox(height: 24),
+            ],
             if (emptyCard != null) ...[emptyCard, const SizedBox(height: 24)],
             StatePanel(
               icon: Icons.account_balance_wallet_outlined,
@@ -279,15 +338,18 @@ class _WalletsScreenState extends State<WalletsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (_createdWallet != null) ...[
-              _SuccessBanner(
-                message: AppStrings.walletCreated(_createdWallet!.name),
-              ),
+            if (_notice != null) ...[
+              _SuccessBanner(message: _notice!),
               const SizedBox(height: 24),
             ],
             // The total comes first, above the wallets (the design has it below).
             if (loadedCard != null) ...[loadedCard, const SizedBox(height: 24)],
-            _WalletGrid(wallets: _wallets, highlightId: _createdWallet?.id),
+            _WalletGrid(
+              wallets: _wallets,
+              highlightId: _highlightId,
+              onEdit: _editWallet,
+              onDelete: _deleteWallet,
+            ),
           ],
         );
     }
@@ -297,7 +359,14 @@ class _WalletsScreenState extends State<WalletsScreen> {
 class _WalletGrid extends StatelessWidget {
   final List<Wallet> wallets;
   final int? highlightId;
-  const _WalletGrid({required this.wallets, this.highlightId});
+  final ValueChanged<Wallet> onEdit;
+  final ValueChanged<Wallet> onDelete;
+  const _WalletGrid({
+    required this.wallets,
+    this.highlightId,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -323,6 +392,8 @@ class _WalletGrid extends StatelessWidget {
                 width: cardWidth,
                 highlighted: w.id == highlightId,
                 onTap: () => context.go('/wallets/${w.id}', extra: w),
+                onEdit: () => onEdit(w),
+                onDelete: () => onDelete(w),
               ),
           ],
         );

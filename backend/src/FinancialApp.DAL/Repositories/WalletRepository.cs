@@ -33,13 +33,15 @@ public class WalletRepository(AppDbContext db) : IWalletRepository
     public Task<int> CountOperationsAsync(int walletId, CancellationToken ct = default) =>
         db.Operations.CountAsync(o => o.WalletId == walletId || o.ToWalletId == walletId, ct);
 
-    public async Task UpdateWithAuditAsync(Wallet old, string name, string currency, CancellationToken ct = default)
+    public async Task UpdateWithAuditAsync(
+        Wallet old, string name, string currency, decimal startingBalance, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var row = await db.Wallets.SingleAsync(w => w.Id == old.Id, ct);
         row.Name = name;
         row.CurrencyCode = currency;
+        row.StartingBalance = startingBalance;
 
         db.AuditLog.Add(new AuditLogEntry
         {
@@ -49,8 +51,8 @@ public class WalletRepository(AppDbContext db) : IWalletRepository
             EntityId = old.Id,
             Data = JsonSerializer.Serialize(new
             {
-                Old = new { old.Name, Currency = old.CurrencyCode },
-                New = new { Name = name, Currency = currency },
+                Old = new { old.Name, Currency = old.CurrencyCode, old.StartingBalance },
+                New = new { Name = name, Currency = currency, StartingBalance = startingBalance },
             }, JsonSerializerOptions.Web),
         });
         try
