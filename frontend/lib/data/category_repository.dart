@@ -21,6 +21,19 @@ class CreateSubcategoryException implements Exception {
   const CreateSubcategoryException([this.fieldErrors = const {}]);
 }
 
+class CategoryChangeException implements Exception {
+  final int? statusCode;
+  final Map<String, List<String>> fieldErrors;
+  final String? message;
+  const CategoryChangeException({
+    this.statusCode,
+    this.fieldErrors = const {},
+    this.message,
+  });
+  bool get isConflict => statusCode == 409;
+  bool get isNotFound => statusCode == 404;
+}
+
 class CategoryRepository {
   final String baseUrl;
   final Future<String?> Function() tokenProvider;
@@ -103,6 +116,57 @@ class CategoryRepository {
       throw CreateCategoryException(parseFieldErrors(response.body));
     }
     throw const CreateCategoryException();
+  }
+  
+  /// PUT /categories/{id}. The icon is not sent, so it stays as it is.
+  Future<void> updateCategory(int id, {required String name}) =>
+      _send('PUT', '$baseUrl/categories/$id', {'name': name}, ok: const {200});
+
+  /// DELETE /categories/{id}. 409 when the category has operations
+  /// (or subcategories), with the reason in the title.
+  Future<void> deleteCategory(int id) =>
+      _send('DELETE', '$baseUrl/categories/$id', null, ok: const {200, 204});
+
+  /// PUT /categories/order. [ids] is every category on screen, in the new order.
+  Future<void> reorderCategories(List<int> ids) => _send(
+    'PUT',
+    '$baseUrl/categories/order',
+    {'categoryIds': ids},
+    ok: const {200},
+  );
+
+  Future<void> _send(
+    String method,
+    String url,
+    Map<String, dynamic>? body, {
+    required Set<int> ok,
+  }) async {
+    final http.Response response;
+    try {
+      final token = await tokenProvider();
+      final headers = {
+        'Accept': 'application/json',
+        if (body != null) 'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+      final uri = Uri.parse(url);
+      final pending = switch (method) {
+        'PUT' => _client.put(uri, headers: headers, body: jsonEncode(body)),
+        'DELETE' => _client.delete(uri, headers: headers),
+        _ => throw ArgumentError(method),
+      };
+      response = await pending.timeout(const Duration(seconds: 10));
+    } catch (_) {
+      throw const CategoryChangeException();
+    }
+
+    if (ok.contains(response.statusCode)) return;
+    final code = response.statusCode;
+    throw CategoryChangeException(
+      statusCode: code,
+      fieldErrors: code == 400 ? parseFieldErrors(response.body) : const {},
+      message: (code == 409 || code == 404) ? parseTitle(response.body) : null,
+    );
   }
 
   /// POST /categories/{parentId}/subcategories.

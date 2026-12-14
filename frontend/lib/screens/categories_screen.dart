@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,10 +9,13 @@ import '../data/category_repository.dart';
 import '../data/wallet_repository.dart';
 import '../models/category.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/category_row_menu.dart';
 import '../widgets/state_panel.dart';
 import '../widgets/success_snack_bar.dart';
 import 'add_subcategory_dialog.dart';
 import 'create_category_dialog.dart';
+import 'delete_category_dialog.dart';
+import 'edit_category_dialog.dart';
 
 enum _Status { loading, error, loaded }
 
@@ -41,11 +46,24 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   /// Ids of the categories whose subcategories are shown.
   final Set<int> _expanded = {};
 
+  /// True while a new order is being saved. Dragging is off until it is answered.
+  bool _savingOrder = false;
+
+  /// Shown above the list when the new order could not be saved.
+  String? _orderError;
+  Timer? _orderErrorTimer;
+
   @override
   void initState() {
     super.initState();
     _load();
     _loadWalletName();
+  }
+
+  @override
+  void dispose() {
+    _orderErrorTimer?.cancel();
+    super.dispose();
   }
 
   /// The top bar shows the wallet name. A browser reload loses it, so ask for it again.
@@ -99,6 +117,78 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
     setState(() => _expanded.add(parent.id)); // show the new one
     _load(showSpinner: false);
+  }
+
+  Future<void> _editCategory(Category c) async {
+    final newName = await showEditCategoryDialog(
+      context,
+      repository: widget.categoryRepository,
+      category: c,
+    );
+    if (newName == null || !mounted) return;
+    showSuccessSnackBar(context, AppStrings.categoryUpdated(newName));
+    _load(showSpinner: false);
+  }
+
+  Future<void> _deleteCategory(Category c) async {
+    final gone = await showDeleteCategoryDialog(
+      context,
+      repository: widget.categoryRepository,
+      category: c,
+    );
+    if (gone != true || !mounted) return;
+    showSuccessSnackBar(context, AppStrings.categoryDeleted(c.name));
+    setState(() {
+      _expanded.remove(c.id);
+      _categories = [
+        for (final other in _categories)
+          if (other.id != c.id) other,
+      ];
+    });
+    _load(showSpinner: false); // confirm with the server's list
+  }
+
+  /// The new order is shown at once. If the backend does not accept it, the old
+  /// order comes back and a message says so.
+  Future<void> _reorder(int oldIndex, int newIndex) async {
+    if (_savingOrder) return;
+    if (newIndex > oldIndex) newIndex -= 1; // Flutter counts the gap left by the dragged row
+    if (newIndex == oldIndex) return;
+
+    final before = _categories;
+    final next = List<Category>.of(before);
+    next.insert(newIndex, next.removeAt(oldIndex));
+    setState(() {
+      _categories = next;
+      _savingOrder = true;
+      _orderError = null;
+    });
+
+    try {
+      await widget.categoryRepository.reorderCategories([
+        for (final c in next) c.id,
+      ]);
+      if (!mounted) return;
+      setState(() => _savingOrder = false);
+    } on CategoryChangeException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _categories = before;
+        _savingOrder = false;
+      });
+      _showOrderError(AppStrings.categoriesReorderFailed);
+      // 400: the list on screen no longer matches the server (e.g. a category
+      // was changed in another tab), so load it again.
+      if (e.statusCode == 400) _load(showSpinner: false);
+    }
+  }
+
+  void _showOrderError(String text) {
+    setState(() => _orderError = text);
+    _orderErrorTimer?.cancel();
+    _orderErrorTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => _orderError = null);
+    });
   }
 
   void _toggle(int id) => setState(() {
@@ -230,6 +320,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ],
           ),
           const SizedBox(height: 24),
+          if (_orderError != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.errorBannerBackground,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.errorBorder),
+              ),
+              child: Text(
+                _orderError!,
+                style: const TextStyle(fontSize: 14, color: AppColors.errorText),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (_categories.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
@@ -240,17 +345,31 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ),
               ),
             )
-          else ...[
-            for (final c in _categories) _categoryRow(c),
-          ],
+          else
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false, // each row has its own handle
+              itemCount: _categories.length,
+              onReorder: _reorder,
+              proxyDecorator: (child, index, animation) => Material(
+                color: AppColors.surface,
+                surfaceTintColor: Colors.transparent,
+                elevation: 4,
+                borderRadius: BorderRadius.circular(12),
+                child: child,
+              ),
+              itemBuilder: (context, i) => _categoryRow(_categories[i], i),
+            ),
         ],
       ),
     );
   }
 
-  Widget _categoryRow(Category c) {
+  Widget _categoryRow(Category c, int index) {
     final open = _expanded.contains(c.id);
     return Column(
+      key: ValueKey(c.id), // ReorderableListView needs a key on every item
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(height: 1, color: AppColors.border),
@@ -260,6 +379,26 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
             child: Row(
               children: [
+                ReorderableDragStartListener(
+                  index: index,
+                  enabled: !_savingOrder,
+                  child: Tooltip(
+                    message: AppStrings.dragToReorder,
+                    child: MouseRegion(
+                      cursor: _savingOrder
+                          ? SystemMouseCursors.basic
+                          : SystemMouseCursors.grab,
+                      child: Icon(
+                        Icons.drag_indicator,
+                        size: 22,
+                        color: _savingOrder
+                            ? AppColors.buttonDisabledText
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Icon(
                   open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                   size: 24,
@@ -288,6 +427,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       ),
                     ],
                   ),
+                ),
+                CategoryRowMenu(
+                  onEdit: () => _editCategory(c),
+                  onDelete: () => _deleteCategory(c),
                 ),
               ],
             ),

@@ -483,4 +483,29 @@ class AppStrings {
   static const walletBalanceLockedGeneric =
       'This wallet has operations, so its starting balance cannot be changed.';
 
+  // Edit, delete and rearrange categories
+  static const categoryMenuEdit = 'Edit';
+  static const categoryMenuDelete = 'Delete';
+  static const dragToReorder = 'Drag to reorder';
+
+  static const editCategoryTitle = 'Edit category';
+  static const editCategorySubtitle = 'Update the name of this category.';
+  static const fieldCategoryNameEdit = 'Category name';
+  static const helperEditCategory = 'Your subcategories will stay in this category.';
+  static const categoryGone = 'This category no longer exists.';
+  static String categoryUpdated(String name) => 'Category “$name” was updated.';
+
+  static const deleteCategoryTitle = 'Delete category?';
+  static String deleteCategoryMessage(String name, int subcategories) =>
+      subcategories == 0
+          ? 'Delete “$name”? This cannot be undone.'
+          : 'Delete “$name” and its $subcategories ${subcategories == 1 ? 'subcategory' : 'subcategories'}? This cannot be undone.';
+  static const deleteCategoryAction = 'Delete category';
+  static const categoryInUse = 'This category has operations, so it cannot be deleted.';
+  static const deleteCategoryFailed = 'Could not delete the category. Please try again.';
+  static String categoryDeleted(String name) => 'Category “$name” was deleted.';
+
+  static const categoriesReorderFailed =
+      'Could not save the new order. The categories are back in their old order.';
+
 }
