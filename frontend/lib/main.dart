@@ -14,6 +14,7 @@ import 'data/wallet_repository.dart';
 import 'data/session_expiry.dart';
 import 'data/settings_repository.dart';
 import 'data/statistics_repository.dart';
+import 'data/rate_history_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -115,6 +116,11 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
             tokenProvider: token,
             client: client,
           ),
+      rateHistory: RateHistoryRepository(
+        baseUrl: baseUrl,
+        tokenProvider: token,
+        client: client,
+      ),
     );
   }
 

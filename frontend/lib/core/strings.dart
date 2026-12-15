@@ -537,4 +537,75 @@ class AppStrings {
       'This recovery code can no longer be used. Request a new one.';
   static const recoverDone = 'Your password was changed. Log in with the new password.';
 
+  // --- Currency history
+  static const backToSettings = 'Back to Settings';
+  static const historyIntro =
+      'How the exchange rate for your main currency has moved, and when you changed it.';
+  static const historyShowing = 'Showing';
+  static String historyPair(String from, String symbol, String to) =>
+      '1 $from in $symbol $to';
+  static String historyMainPill(String code) => 'Main currency: $code';
+  static const range3 = '3 months';
+  static const range6 = '6 months';
+  static const range12 = '12 months';
+
+  static const historyLoading = 'Loading exchange rates...';
+  static const historyFailedTitle = 'Couldn’t load exchange rates';
+  static const historyFailedMessage =
+      'We couldn’t reach the exchange-rate service. Check your connection and try again. Your main currency and totals aren’t affected.';
+  static const historyEmptyTitle = 'No exchange rates for this period yet';
+  static String historyEmptyMessage(String from, String to) =>
+      'No $from → $to rates are saved for these months. Rates are saved once a day, so the history grows over time.';
+  static const historyNoMainTitle = 'No main currency yet';
+  static const historyNoMainMessage =
+      'Create a wallet or choose a main currency in Settings to see how its exchange rate has moved.';
+  static const historyGoToSettings = 'Go to Settings';
+  static const historyNoOtherTitle = 'Nothing to compare with';
+  static const historyNoOtherMessage =
+      'There is no other currency to show the rate against.';
+
+  static String historyToday(String date) => 'Today · $date';
+  static String historyLatest(String date) => 'Latest · $date';
+  static String historyPer(String to, String from) => '$to per 1 $from';
+  static const sinceYesterday = 'since yesterday';
+  static String sinceDate(String date) => 'since $date';
+  static String changeSince(String month) => 'Change since $month';
+  static const lowestHighest = 'Lowest – highest';
+  static String lowHigh(String low, String high) => 'Low $low · High $high';
+  static String buysMore(String from, String to) => '1 $from buys more $to';
+  static String buysFewer(String from, String to) => '1 $from buys fewer $to';
+  static String buysSame(String from, String to) => '1 $from buys the same $to';
+  static const needTwoMonths = 'Needs at least two months of data.';
+
+  static String chartTitle(String from, String to) => '1 $from in $to';
+  static String chartSubtitle(String kind, String period) => '$kind · $period';
+  static const dailyRate = 'Daily rate';
+  static const viewDaily = 'Daily';
+  static const viewMonthly = 'Monthly';
+  static const monthlyAverage = 'Monthly average';
+  static const monthlyRates = 'Monthly rates';
+  static String monthlyRatesSub(String from, String to) =>
+      '1 $from in $to for each month';
+  static const dailyRates = 'Daily rates';
+  static String dailyRatesSub(String from, String to) =>
+      '1 $from in $to for each day';
+  static const colRate = 'RATE';
+  static String showingRows(int from, int to, int total) =>
+      'Showing $from–$to of $total';
+  static const colMonth = 'MONTH';
+  static const colAverage = 'AVERAGE';
+  static const colHigh = 'HIGH';
+  static const colLow = 'LOW';
+  static const colChange = 'CHANGE';
+  static const soFar = 'so far';
+
+  static const currencyChangesTitle = 'Your main currency changes';
+  static const currencyChangesSubtitle =
+      'Every time the main currency of your account was set or changed.';
+  static String mainSetTo(String code) => 'Main currency set to $code';
+  static String mainChangedTo(String code, String from) =>
+      'Main currency changed from $from to $code';
+  static const currentBadge = 'Current';
+  static const wantToSwitch = 'Want to switch? Change your main currency in ';
+  static const settingsCurrencyLink = 'Settings › Currency';
 }

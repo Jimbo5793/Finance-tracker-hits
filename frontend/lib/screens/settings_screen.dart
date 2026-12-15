@@ -397,11 +397,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
-        const _SettingRow(
+        _SettingRow(
           label: AppStrings.currencyHistory,
           subtitle: AppStrings.currencyHistoryNote,
-          // Opens the history screen once it exists (US58).
-          trailing: _DisabledButton(AppStrings.viewCurrencyHistory),
+          trailing: OutlinedButton(
+            onPressed: () => context.go('/settings/currency-history'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.textPrimary,
+              side: const BorderSide(color: AppColors.fieldBorder),
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            child: const Text(AppStrings.viewCurrencyHistory),
+          ),
         ),
       ];
     }

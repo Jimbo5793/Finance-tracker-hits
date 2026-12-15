@@ -9,6 +9,7 @@ import 'data/operation_repository.dart';
 import 'data/wallet_repository.dart';
 import 'data/settings_repository.dart';
 import 'data/statistics_repository.dart';
+import 'data/rate_history_repository.dart';
 import 'models/wallet.dart';
 import 'screens/statistics_screen.dart';
 import 'screens/login_screen.dart';
@@ -18,6 +19,7 @@ import 'screens/categories_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/forgot_password_screen.dart';
+import 'screens/currency_history_screen.dart';
 import 'widgets/app_shell.dart';
 
 
@@ -31,6 +33,7 @@ GoRouter buildRouter({
   required GlobalKey<NavigatorState> navigatorKey,
   required SettingsRepository settings,
   required StatisticsRepository statistics,
+  required RateHistoryRepository rateHistory,
 }) {
   final shell = ShellController();
   Future<void> logOut() async {
@@ -79,6 +82,17 @@ GoRouter buildRouter({
         path: '/settings',
         pageBuilder: (context, state) => NoTransitionPage(
           child: SettingsScreen(settings: settings, wallets: wallets, onLogOut: logOut),
+        ),
+      ),
+      GoRoute(
+        path: '/settings/currency-history',
+        pageBuilder: (context, state) => NoTransitionPage(
+          child: CurrencyHistoryScreen(
+            settings: settings,
+            wallets: wallets,
+            history: rateHistory,
+            onLogOut: logOut,
+          ),
         ),
       ),
       // Everything inside this route shares one sidebar and one top bar.
