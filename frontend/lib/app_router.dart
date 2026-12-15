@@ -17,6 +17,7 @@ import 'screens/wallets_screen.dart';
 import 'screens/categories_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/signup_screen.dart';
+import 'screens/forgot_password_screen.dart';
 import 'widgets/app_shell.dart';
 
 
@@ -45,7 +46,7 @@ GoRouter buildRouter({
     refreshListenable: session,
     redirect: (context, state) {
       // Pages a visitor without a login may open.
-      const publicPaths = {'/login', '/signup'};
+      const publicPaths = {'/login', '/signup', '/forgot-password'};
       final isPublic = publicPaths.contains(state.uri.path);
       if (!session.isLoggedIn) return isPublic ? null : '/login';
       return isPublic ? '/wallets' : null;
@@ -60,6 +61,7 @@ GoRouter buildRouter({
             session: session,
             // "/login?registered=1" comes from a verified sign-up.
             showRegistered: state.uri.queryParameters['registered'] == '1',
+            showReset: state.uri.queryParameters['reset'] == '1',
           ),
         ),
       ),
@@ -67,6 +69,11 @@ GoRouter buildRouter({
         path: '/signup',
         pageBuilder: (context, state) =>
             NoTransitionPage(child: SignupScreen(repository: auth)),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        pageBuilder: (context, state) =>
+            NoTransitionPage(child: ForgotPasswordScreen(repository: auth)),
       ),
       GoRoute(
         path: '/settings',

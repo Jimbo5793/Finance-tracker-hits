@@ -508,4 +508,33 @@ class AppStrings {
   static const categoriesReorderFailed =
       'Could not save the new order. The categories are back in their old order.';
 
+  // Password recovery
+  static const recoverLink = 'Forgot Password?';
+  static const recoverForgotTitle = 'Forgot Password?';
+  static const recoverTitle = 'Recover Your Account';
+  static const recoverEmailSubtitle =
+      'Provide the email address associated with your account to recover your account';
+  static const recoverHintEmail = 'Enter your email';
+  static const recoverAccount = 'Recover account';
+  static const recoverSending = 'Sending recovery code...';
+  static const recoverChecking = 'Checking code...';
+  static const recoverSaving = 'Saving...';
+  static const recoverBackToLogin = 'Back to Login';
+  static const recoverCodeSubtitle =
+      'We’ve sent a recovery code through your email. Please check your inbox and enter the provided recovery code to continue';
+  static const recoverFieldCode = 'Recovery code';
+  static const recoverHintCode = 'Enter recovery code';
+  static const recoverResend = 'Resend code';
+  static String recoverResendIn(int seconds) => 'Resend code in ${seconds}s';
+  static String recoverResent(String email) => 'A new code was sent to $email.';
+  static const recoverFieldNewPassword = 'New password';
+  static const recoverFieldConfirmPassword = 'Confirm new password';
+  static const recoverHintPassword = 'Enter your password';
+  static const recoverSavePassword = 'Save password';
+  static const recoverEmailNotRegistered = 'Cannot find account associated with this email.';
+  static const recoverCodeWrong = 'Invalid recovery code.';
+  static const recoverCodeUnusable =
+      'This recovery code can no longer be used. Request a new one.';
+  static const recoverDone = 'Your password was changed. Log in with the new password.';
+
 }

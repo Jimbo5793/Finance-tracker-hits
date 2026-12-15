@@ -73,6 +73,42 @@ class VerifyException implements Exception {
   });
 }
 
+enum PasswordResetFailure {
+  /// 404 on the first step: no account has this email.
+  notRegistered,
+
+  /// 503 on the first step: the email could not be sent.
+  emailNotSent,
+
+  /// 400 with field errors (a bad email, a bad new password).
+  invalid,
+
+  /// 400 with "triesLeft" above 0: the code is wrong, the person can try again.
+  wrongCode,
+
+  /// The code cannot be used any more: expired, already used, no tries left,
+  /// or there is no request for this email.
+  codeUnusable,
+
+  /// No connection, a timeout, or an answer nobody expected.
+  unavailable,
+}
+
+class PasswordResetException implements Exception {
+  final PasswordResetFailure failure;
+
+  /// The backend's own sentence, when it sent one ("... has expired").
+  final String? message;
+  final Map<String, List<String>> fieldErrors;
+  final int? triesLeft;
+  const PasswordResetException(
+    this.failure, {
+    this.message,
+    this.fieldErrors = const {},
+    this.triesLeft,
+  });
+}
+
 class AuthRepository {
   final String baseUrl;
   final http.Client _client;
@@ -81,7 +117,9 @@ class AuthRepository {
     : _client = client ?? http.Client();
 
   static const _timeout = Duration(seconds: 10);
-
+  static const _resetRequestPath = '/auth/password-reset';
+  static const _resetConfirmPath = '/auth/password-reset/confirm';
+  
   /// POST /auth/login. The backend field is called "username", but it accepts
   /// an email as well (it looks for an "@"), so the email goes in there.
   Future<LoginResult> login({
@@ -216,6 +254,77 @@ class AuthRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Step 1: sends a 6-digit code to the email.
+  Future<void> requestPasswordReset(String email) async {
+    final response = await _postReset(_resetRequestPath, {'email': email});
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    throw _resetFailure(response, firstStep: true);
+  }
+
+  /// Step 2 (no [newPassword]): only checks the code. A wrong code costs one of
+  /// the 5 tries. Step 3 (with [newPassword]): checks it again and saves the
+  /// password; the code can be used once.
+  Future<void> confirmPasswordReset({
+    required String email,
+    required String code,
+    String? newPassword,
+  }) async {
+    final response = await _postReset(_resetConfirmPath, {
+      'email': email,
+      'code': code,
+      if (newPassword != null) 'newPassword': newPassword,
+    });
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    throw _resetFailure(response, firstStep: false);
+  }
+
+  Future<http.Response> _postReset(String path, Map<String, dynamic> body) async {
+    try {
+      return await _client
+          .post(
+            Uri.parse('$baseUrl$path'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(_timeout);
+    } catch (_) {
+      throw const PasswordResetException(PasswordResetFailure.unavailable);
+    }
+  }
+
+  PasswordResetException _resetFailure(http.Response response, {required bool firstStep}) {
+    final status = response.statusCode;
+    final title = parseTitle(response.body);
+
+    if (status == 400) {
+      final fields = parseFieldErrors(response.body);
+      final tries = _triesLeft(response.body);
+      if (tries != null) {
+        // A wrong code. With no tries left the code is dead.
+        return PasswordResetException(
+          tries > 0 ? PasswordResetFailure.wrongCode : PasswordResetFailure.codeUnusable,
+          message: fields['code']?.firstOrNull,
+          triesLeft: tries,
+        );
+      }
+      return PasswordResetException(PasswordResetFailure.invalid, fieldErrors: fields);
+    }
+    if (firstStep) {
+      if (status == 404) {
+        return PasswordResetException(PasswordResetFailure.notRegistered, message: title);
+      }
+      if (status == 503) {
+        return PasswordResetException(PasswordResetFailure.emailNotSent, message: title);
+      }
+    } else if (status == 404 || status == 409 || status == 410) {
+      return PasswordResetException(PasswordResetFailure.codeUnusable, message: title);
+    }
+    return const PasswordResetException(PasswordResetFailure.unavailable);
   }
 
   /// POST /auth/logout with the token that is being given up. Best effort: the

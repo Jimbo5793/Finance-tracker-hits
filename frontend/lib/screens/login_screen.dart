@@ -14,12 +14,14 @@ class LoginScreen extends StatefulWidget {
 
   /// True right after a sign-up was verified: shows "Account created".
   final bool showRegistered;
+  final bool showReset;
 
   const LoginScreen({
     super.key,
     required this.repository,
     required this.session,
     this.showRegistered = false,
+    this.showReset = false,
   });
 
   @override
@@ -112,8 +114,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 40),
-                if (widget.showRegistered) ...[
-                  const AuthSuccessLine(message: AppStrings.accountCreated),
+                if (widget.showRegistered || widget.showReset) ...[
+                  AuthSuccessLine(
+                    message: widget.showReset
+                        ? AppStrings.recoverDone
+                        : AppStrings.accountCreated,
+                  ),
                   const SizedBox(height: 24),
                 ],
                 FormFieldBlock(
@@ -149,6 +155,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       }
                     },
                     onSubmitted: (_) => _submit(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _loading ? null : () => context.go('/forgot-password'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                    child: const Text(AppStrings.recoverLink),
                   ),
                 ),
                 if (_formError != null) ...[
