@@ -245,14 +245,19 @@ class AppDropdownField<T> extends StatelessWidget {
 }
 
 /// Looks like a text field, opens a date picker when tapped.
+/// A null [value] shows [hint].
 class AppDateField extends StatelessWidget {
-  final DateTime value;
+  final DateTime? value;
+  final String hint;
+  final String pattern;
   final bool hasError;
   final VoidCallback? onTap;
 
   const AppDateField({
     super.key,
     required this.value,
+    this.hint = '',
+    this.pattern = 'd MMM yyyy',
     this.hasError = false,
     required this.onTap,
   });
@@ -280,10 +285,12 @@ class AppDateField extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  DateFormat('d MMM yyyy').format(value),
-                  style: const TextStyle(
+                  value == null ? hint : DateFormat(pattern).format(value!),
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.textPrimary,
+                    color: value == null
+                        ? AppColors.hint
+                        : AppColors.textPrimary,
                   ),
                 ),
               ),

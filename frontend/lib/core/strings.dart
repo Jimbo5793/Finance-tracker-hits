@@ -430,6 +430,109 @@ class AppStrings {
   static String totalNotConverted(String names) =>
       'There is no exchange rate for: $names. A total that leaves a wallet out would be wrong, so none is shown.';
 
+  // Plannings / recurring
+  static const navPlannings = 'Plannings';
+  static const planningsTitle = 'Plannings';
+  static const planningsSubtitle =
+      'Regular payments and income that are recorded automatically.';
+  static const newRecurring = 'New recurring';
+  static const tabMonthlyPlan = 'Monthly plan';
+  static const tabPlanVsActual = 'Plan vs actual';
+  static const tabRecurring = 'Recurring';
+  static const tabComingSoon = 'This part of Plannings comes in a later task.';
+
+  static const recurringRunTime = '09:00';
+  static const recurringIncomeCard = 'Recurring income / month';
+  static const recurringExpenseCard = 'Recurring expenses / month';
+  static const recurringNextUpLabel = 'Next up';
+  static String recurringNextUp(String title) => 'Next up · $title';
+  static const recurringNothingScheduled = 'Nothing scheduled';
+  static const recurringNoneActive = 'None active';
+  static String recurringActiveCount(int n) => '$n active';
+  static String recurringPausedCount(int n) => '$n paused';
+  static String recurringOnDay(String title, String day) =>
+      '$title on the $day';
+  static String recurringIn(int days) => days <= 0
+      ? 'today'
+      : (days == 1 ? 'tomorrow' : 'in $days days');
+
+  static const scheduledOperations = 'Scheduled operations';
+  static String scheduledSubtitle(int n) =>
+      '$n ${n == 1 ? 'operation' : 'operations'} · recorded at $recurringRunTime on the scheduled day';
+  static const colName = 'NAME';
+  static const colWallet = 'WALLET';
+  static const colRepeats = 'REPEATS';
+  static const colNext = 'NEXT';
+  static const colStatus = 'STATUS';
+  static String repeatsMonthly(String day) => 'Monthly · on the $day';
+  static const statusActive = 'Active';
+  static const recurringPaused = 'Paused';
+  static const recurringFinished = 'Completed';
+  static const recurringNoEnd = 'No end date';
+  static String recurringEnds(String date) => 'Ends $date';
+  static String recurringPayments(int done, int max) =>
+      '$done of $max payments';
+
+  static const recurringEmptyTitle = 'No recurring operations yet';
+  static const recurringEmptyMessage =
+      'Schedule rent, a salary or a subscription once, and it is recorded for you.';
+  static const newRecurringOperation = 'New recurring operation';
+  static const recurringLoadFailed = 'Could not load your recurring operations.';
+  static const recurringLoading = 'Loading recurring operations...';
+  static const recurringNoMatch = 'No operations in this view.';
+  static String recurringScheduled(String title, String amount, String date) =>
+      '$title is scheduled. The first payment of $amount will be recorded automatically on $date.';
+  static String recurringScheduledNoDate(String title) =>
+      '$title is scheduled.';
+  static const recurringUpdateFailed = 'Could not update. Try again.';
+  static const recurringGone = 'This recurring operation no longer exists.';
+
+  static String deleteRecurringTitle(String title) => 'Delete “$title”?';
+  static const deleteRecurringMessage =
+      "Future payments won't be recorded anymore. Transactions that were already recorded stay in your wallet.";
+  static String recurringDeleted(String title) => '“$title” was deleted.';
+
+  // New recurring operation form
+  static const newRecurringTitle = 'New recurring operation';
+  static const newRecurringSubtitle =
+      'Set it once and it is recorded automatically.';
+  static const saveRecurring = 'Save recurring';
+  static const fieldRecurringName = 'Name';
+  static const hintRecurringName = 'e.g. Mortgage, Salary, Netflix';
+  static const fieldCategoryRequired = 'Category';
+  static const hintCategorySelect = 'Select category';
+  static const fieldSubCategoryRequired = 'Sub Category';
+  static const hintSubCategorySelect = 'Select sub category';
+  static const fieldRepeats = 'Repeats';
+  static const repeatMonthly = 'Monthly';
+  static const fieldOnDay = 'On day';
+  static const hintDay = 'Select day';
+  static String dayOfEachMonth(String day) => '$day of each month';
+  static const helperDayShort = 'In shorter months it runs on the last day.';
+  static const fieldStartsOn = 'Starts on';
+  static const fieldEnds = 'Ends';
+  static const endsNever = 'Never';
+  static const endsOnDate = 'On date';
+  static const endsAfter = 'After...';
+  static const fieldEndDate = 'End date';
+  static const hintEndDate = 'Pick a date';
+  static const fieldPayments = 'Number of payments';
+  static const hintPayments = 'e.g. 12';
+  static const suffixPayments = 'payments';
+  static const countInPlan = 'Count it in my monthly plan';
+  static const helperCountInPlan =
+      "Keeps this category's planned limit at or above this amount.";
+  static const noWalletsForRecurring =
+      'Create a wallet first, then you can schedule operations for it.';
+
+  static const errorRecurringName = 'Enter a name for this operation.';
+  static const errorRecurringAmount = 'Enter an amount greater than 0.';
+  static const errorCategoryChoose = 'Choose a category.';
+  static const errorSubCategoryChoose = 'Choose a sub category.';
+  static const errorDayChoose = 'Choose a day of the month.';
+  static const errorEndDateRequired = 'Pick an end date.';
+  static const errorPayments = 'Enter a whole number from 1 to 1000.';
+
   // Statistics
   static const navStatistics = 'Statistics';
   static const statsTitle = 'Statistics';

@@ -15,6 +15,7 @@ import 'data/session_expiry.dart';
 import 'data/settings_repository.dart';
 import 'data/statistics_repository.dart';
 import 'data/rate_history_repository.dart';
+import 'data/recurring_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,7 @@ class FinanceTrackerApp extends StatefulWidget {
   final CategoryRepository? categoryRepository;
   final SettingsRepository? settingsRepository;
   final StatisticsRepository? statisticsRepository;
+  final RecurringRepository? recurringRepository;
 
   const FinanceTrackerApp({
     super.key,
@@ -46,6 +48,7 @@ class FinanceTrackerApp extends StatefulWidget {
     this.categoryRepository,
     this.settingsRepository,
     this.statisticsRepository,
+    this.recurringRepository,
   });
 
   @override
@@ -71,7 +74,7 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
     // valid, so the user is signed out and sent to the login screen.
     final navigatorKey = widget.navigatorKey ?? GlobalKey<NavigatorState>();
     final expiry = SessionExpiry(session: session, navigatorKey: navigatorKey);
-    
+
     final client = AuthorizedClient(
       http.Client(),
       onUnauthorized: expiry.onUnauthorized,
@@ -80,9 +83,7 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
     _router = buildRouter(
       session: session,
       navigatorKey: navigatorKey,
-      auth:
-          widget.authRepository ??
-          AuthRepository(baseUrl: baseUrl),
+      auth: widget.authRepository ?? AuthRepository(baseUrl: baseUrl),
       wallets:
           widget.repository ??
           WalletRepository(
@@ -104,14 +105,23 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
             tokenProvider: token,
             client: client,
           ),
-      settings: widget.settingsRepository ??
+      settings:
+          widget.settingsRepository ??
           SettingsRepository(
-            baseUrl: baseUrl, 
-            tokenProvider: token, 
+            baseUrl: baseUrl,
+            tokenProvider: token,
             client: client,
           ),
-      statistics: widget.statisticsRepository ??
+      statistics:
+          widget.statisticsRepository ??
           StatisticsRepository(
+            baseUrl: baseUrl,
+            tokenProvider: token,
+            client: client,
+          ),
+      recurring:
+          widget.recurringRepository ??
+          RecurringRepository(
             baseUrl: baseUrl,
             tokenProvider: token,
             client: client,

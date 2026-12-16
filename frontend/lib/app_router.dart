@@ -21,8 +21,8 @@ import 'screens/signup_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/currency_history_screen.dart';
 import 'widgets/app_shell.dart';
-
-
+import 'data/recurring_repository.dart';
+import 'screens/plannings_screen.dart';
 
 GoRouter buildRouter({
   required AuthSession session,
@@ -34,6 +34,7 @@ GoRouter buildRouter({
   required SettingsRepository settings,
   required StatisticsRepository statistics,
   required RateHistoryRepository rateHistory,
+  required RecurringRepository recurring,
 }) {
   final shell = ShellController();
   Future<void> logOut() async {
@@ -81,7 +82,11 @@ GoRouter buildRouter({
       GoRoute(
         path: '/settings',
         pageBuilder: (context, state) => NoTransitionPage(
-          child: SettingsScreen(settings: settings, wallets: wallets, onLogOut: logOut),
+          child: SettingsScreen(
+            settings: settings,
+            wallets: wallets,
+            onLogOut: logOut,
+          ),
         ),
       ),
       GoRoute(
@@ -115,7 +120,17 @@ GoRouter buildRouter({
               ),
             ),
           ),
-            GoRoute(
+          GoRoute(
+            path: '/plannings',
+            pageBuilder: (context, state) => NoTransitionPage(
+              child: PlanningsScreen(
+                recurring: recurring,
+                wallets: wallets,
+                categories: categories,
+              ),
+            ),
+          ),
+          GoRoute(
             path: '/statistics',
             pageBuilder: (context, state) => NoTransitionPage(
               child: StatisticsScreen(repository: statistics),

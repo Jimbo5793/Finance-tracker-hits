@@ -33,8 +33,17 @@ class _NavItem {
 
 /// Sidebar entries. Add the Categories screen here later.
 const _navItems = [
-  _NavItem(AppStrings.navWallets, Icons.account_balance_wallet_outlined, '/wallets'),
+  _NavItem(
+    AppStrings.navWallets,
+    Icons.account_balance_wallet_outlined,
+    '/wallets',
+  ),
   _NavItem(AppStrings.navStatistics, Icons.bar_chart, '/statistics'),
+  _NavItem(
+    AppStrings.navPlannings,
+    Icons.calendar_month_outlined,
+    '/plannings',
+  ),
 ];
 
 /// Sidebar + top bar. Built once by the router, every page is shown inside it.
@@ -53,13 +62,21 @@ class AppShell extends StatelessWidget {
   });
 
   List<Breadcrumb> _breadcrumbs(BuildContext context) {
+    if (location.startsWith('/plannings')) {
+      return const [
+        Breadcrumb(AppStrings.breadcrumbDashboard),
+        Breadcrumb(AppStrings.navPlannings),
+      ];
+    }
     if (location.startsWith('/statistics')) {
       return const [
         Breadcrumb(AppStrings.breadcrumbDashboard),
         Breadcrumb(AppStrings.navStatistics),
       ];
     }
-    final detail = RegExp(r'^/wallets/(\d+)(/categories)?$').firstMatch(location);
+    final detail = RegExp(
+      r'^/wallets/(\d+)(/categories)?$',
+    ).firstMatch(location);
     if (detail == null) {
       return const [
         Breadcrumb(AppStrings.breadcrumbDashboard),
@@ -72,11 +89,13 @@ class AppShell extends StatelessWidget {
     return [
       const Breadcrumb(AppStrings.breadcrumbDashboard),
       Breadcrumb(AppStrings.navWallets, onTap: () => context.go('/wallets')),
-      Breadcrumb(name, onTap: onCategories ? () => context.go('/wallets/$id') : null),
+      Breadcrumb(
+        name,
+        onTap: onCategories ? () => context.go('/wallets/$id') : null,
+      ),
       if (onCategories) const Breadcrumb(AppStrings.breadcrumbCategories),
     ];
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -140,8 +159,11 @@ class _Sidebar extends StatelessWidget {
                     color: AppColors.sidebarLogoBackground,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.account_balance_wallet_outlined,
-                      size: 18, color: AppColors.sidebarLogoIcon),
+                  child: const Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 18,
+                    color: AppColors.sidebarLogoIcon,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 const Expanded(
@@ -174,12 +196,18 @@ class _Sidebar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: _SidebarItem(
                 item: item,
-                active: location == item.path || location.startsWith('${item.path}/'),
+                active:
+                    location == item.path ||
+                    location.startsWith('${item.path}/'),
               ),
             ),
           const Spacer(),
           const Divider(
-              height: 1, color: AppColors.sidebarDivider, indent: 20, endIndent: 20),
+            height: 1,
+            color: AppColors.sidebarDivider,
+            indent: 20,
+            endIndent: 20,
+          ),
           Padding(
             padding: const EdgeInsets.all(20),
             child: Row(
@@ -194,7 +222,10 @@ class _Sidebar extends StatelessWidget {
                   ),
                   child: const Text(
                     AppStrings.userInitials,
-                    style: TextStyle(fontSize: 12, color: AppColors.sidebarMutedText),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.sidebarMutedText,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -213,7 +244,10 @@ class _Sidebar extends StatelessWidget {
                       Text(
                         AppStrings.userSubtitle,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: AppColors.sidebarMutedText),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.sidebarMutedText,
+                        ),
                       ),
                     ],
                   ),
@@ -221,7 +255,11 @@ class _Sidebar extends StatelessWidget {
                 IconButton(
                   tooltip: AppStrings.navSettings,
                   onPressed: () => context.go('/settings'),
-                  icon: const Icon(Icons.settings_outlined, size: 20, color: AppColors.sidebarMutedText),
+                  icon: const Icon(
+                    Icons.settings_outlined,
+                    size: 20,
+                    color: AppColors.sidebarMutedText,
+                  ),
                 ),
               ],
             ),
@@ -257,7 +295,11 @@ class _SidebarItem extends StatelessWidget {
               const SizedBox(width: 12),
               Text(
                 item.label,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
               ),
             ],
           ),
@@ -290,10 +332,18 @@ class _TopBar extends StatelessWidget {
                   if (i > 0)
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Icon(Icons.chevron_right,
-                          size: 16, color: AppColors.textMuted),
+                      child: Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: AppColors.textMuted,
+                      ),
                     ),
-                  Flexible(child: _Crumb(item: items[i], isLast: i == items.length - 1)),
+                  Flexible(
+                    child: _Crumb(
+                      item: items[i],
+                      isLast: i == items.length - 1,
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -305,8 +355,13 @@ class _TopBar extends StatelessWidget {
               side: const BorderSide(color: AppColors.fieldBorder),
               minimumSize: const Size(0, 42),
               padding: const EdgeInsets.symmetric(horizontal: 18),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             child: const Text(AppStrings.logOut),
           ),
