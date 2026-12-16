@@ -17,7 +17,13 @@ import '../widgets/year_overview.dart';
 /// by category and the year overview. Every section loads on its own.
 class StatisticsScreen extends StatefulWidget {
   final StatisticsRepository repository;
-  const StatisticsScreen({super.key, required this.repository});
+
+  final String? initialMonth;
+  const StatisticsScreen({
+    super.key,
+    required this.repository,
+    this.initialMonth,
+  });
 
   @override
   State<StatisticsScreen> createState() => _StatisticsScreenState();
@@ -39,7 +45,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    _month = DateTime(now.year, now.month);
+    final given = widget.initialMonth;
+    _month = given != null
+        ? DateTime(
+            int.parse(given.substring(0, 4)),
+            int.parse(given.substring(5)),
+          )
+        : DateTime(now.year, now.month);
     _loadSummary(markLoading: false);
     _loadSpending(markLoading: false);
     _loadIncome(markLoading: false);
@@ -269,7 +281,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       case StatStatus.loading:
         return const StatCard(child: StatLoading());
       case StatStatus.error:
-        return StatCard(child: StatError(message: load.message, onRetry: retry));
+        return StatCard(
+          child: StatError(message: load.message, onRetry: retry),
+        );
       case StatStatus.ready:
         return CategoryBreakdownCard(
           title: title,
@@ -326,7 +340,10 @@ class _Header extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               range,
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
         ),

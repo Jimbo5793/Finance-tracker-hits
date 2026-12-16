@@ -10,6 +10,7 @@ import '../widgets/app_shell.dart';
 import '../widgets/primary_button.dart';
 import 'monthly_plan_tab.dart';
 import 'recurring_tab.dart';
+import 'plan_vs_actual_tab.dart';
 
 enum _PlanTab { monthly, vsActual, recurring }
 
@@ -22,6 +23,9 @@ class PlanningsScreen extends StatefulWidget {
   /// "/plannings?tab=recurring" opens the Recurring tab.
   final bool openRecurring;
 
+  /// "/plannings?tab=actual" opens the Plan vs actual tab.
+  final bool openActual;
+
   /// Set by the wizard right after it saved a plan.
   final bool justSaved;
   final String? month;
@@ -33,6 +37,7 @@ class PlanningsScreen extends StatefulWidget {
     required this.wallets,
     required this.categories,
     this.openRecurring = false,
+    this.openActual = false,
     this.justSaved = false,
     this.month,
   });
@@ -44,6 +49,8 @@ class PlanningsScreen extends StatefulWidget {
 class _PlanningsScreenState extends State<PlanningsScreen> {
   late _PlanTab _tab = widget.openRecurring
       ? _PlanTab.recurring
+      : widget.openActual
+      ? _PlanTab.vsActual
       : _PlanTab.monthly;
   final _recurringKey = GlobalKey<RecurringTabState>();
 
@@ -64,6 +71,17 @@ class _PlanningsScreenState extends State<PlanningsScreen> {
           tabStrip: _tabStrip(),
           justSaved: widget.justSaved,
           month: widget.month,
+        ),
+      );
+    }
+
+    // Plan vs actual draws its own header too (month switcher).
+    if (_tab == _PlanTab.vsActual) {
+      return PageBody(
+        child: PlanVsActualTab(
+          plans: widget.plans,
+          month: widget.month,
+          tabStrip: _tabStrip(),
         ),
       );
     }

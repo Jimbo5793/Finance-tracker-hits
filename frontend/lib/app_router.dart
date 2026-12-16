@@ -132,16 +132,17 @@ GoRouter buildRouter({
             path: '/plannings',
             pageBuilder: (context, state) {
               final month = _validMonth(state.uri.queryParameters['month']);
+              final tab = state.uri.queryParameters['tab'];
               return NoTransitionPage(
                 child: PlanningsScreen(
-                  key: ValueKey(month ?? 'current'),
+                  key: ValueKey('${month ?? 'current'}-${tab ?? ''}'),
                   plans: plans,
                   recurring: recurring,
                   wallets: wallets,
                   categories: categories,
                   month: month,
-                  openRecurring:
-                      state.uri.queryParameters['tab'] == 'recurring',
+                  openRecurring: tab == 'recurring',
+                  openActual: tab == 'actual',
                   justSaved: state.extra == 'saved',
                 ),
               );
@@ -179,7 +180,11 @@ GoRouter buildRouter({
           GoRoute(
             path: '/statistics',
             pageBuilder: (context, state) => NoTransitionPage(
-              child: StatisticsScreen(repository: statistics),
+              child: StatisticsScreen(
+                key: ValueKey(state.uri.queryParameters['month']),
+                repository: statistics,
+                initialMonth: _validMonth(state.uri.queryParameters['month']),
+              ),
             ),
           ),
           GoRoute(

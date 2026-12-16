@@ -71,6 +71,7 @@ class Plan {
   final double? spent;
   final double? received;
   final double? result;
+  final String? notice;
   final bool confirmed;
 
   const Plan({
@@ -88,6 +89,7 @@ class Plan {
     this.spent,
     this.received,
     this.result,
+    this.notice,
     required this.confirmed,
   });
 
@@ -112,6 +114,7 @@ class Plan {
     spent: _d(json['spent']),
     received: _d(json['received']),
     result: _d(json['result']),
+    notice: json['notice'] as String?,
     confirmed: (json['confirmed'] as bool?) ?? false,
   );
 }

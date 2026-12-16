@@ -704,6 +704,59 @@ class AppStrings {
   static String planGoalLine(String amount, String currency) =>
       'Goal $amount $currency';
 
+  // Plan vs actual
+  static const pvaSubtitle = 'See how well you stuck to your plan.';
+  static String pvaRangeClosed(String range) => '$range · Month closed';
+  static String pvaNoPlanTitle(String monthYear) => 'No plan for $monthYear';
+  static const pvaIncome = 'Income';
+  static const pvaSpent = 'Spent';
+  static const pvaSaved = 'Saved';
+  static String pvaViewStats(String month) => 'View $month statistics';
+  static String pvaGoToPlan(String month) => 'Go to $month plan';
+  static const pvaSpendingCard = 'Spending';
+  static const pvaExpected = 'Expected';
+  static const pvaReceived = 'Received';
+  static const pvaPlanned = 'Planned';
+  static const pvaGoal = 'Goal';
+  static const pvaOnPlan = 'On plan';
+  static String pvaAmountMore(String a) => '$a more';
+  static String pvaAmountLess(String a) => '$a less';
+  static String pvaAmountToGo(String a) => '$a to go';
+  static String pvaAmountUnder(String a) => '$a under';
+  static String pvaAmountOver(String a) => '$a over';
+  static String pvaAmountLeft(String a) => '$a left';
+  static const pvaInProgress = 'In progress';
+  static const pvaIncomeAsExpected = 'Everything came in as expected.';
+  static String pvaIncomeBrought(String name, String a) =>
+      '$name brought $a more';
+  static String pvaIncomeShort(String name, String a) => '$name $a less';
+  static const pvaOtherIncome = 'Other income';
+  static String pvaUsedPct(int p) => 'You used $p% of your spending plan.';
+  static const pvaNothingPlanned = 'No spending was planned for this month.';
+  static const pvaNoGoal = 'No savings goal was set for this month.';
+  static const pvaSavedExactly = 'You saved exactly your goal.';
+  static String pvaSavedMore(String a, String cur, int p) =>
+      'Saved $a $cur more than your goal ($p%).';
+  static String pvaSavedLess(String a, String cur, int p) =>
+      'Saved $a $cur less than your goal ($p%).';
+  static const pvaByCategory = 'Spending by category';
+  static const pvaLegendPlanned = 'Planned';
+  static const pvaLegendActual = 'Actual';
+  static const pvaLegendOver = 'Over plan';
+  static const pvaColBars = 'PLANNED VS ACTUAL';
+  static const pvaColActual = 'ACTUAL';
+  static const pvaColDifference = 'DIFFERENCE';
+  static const pvaColResult = 'RESULT';
+  static String pvaOverPct(int p) => 'Over $p%';
+  static const pvaUnder = 'Under';
+  static const pvaNotPlanned = 'Not planned';
+  static String pvaUsed(int p) => '$p% used';
+  static const pvaTotal = 'Total';
+  static const pvaOther = 'Other (no category)';
+  static const pvaEmptyTable = 'Nothing was planned or spent this month.';
+  static const pvaNoRates =
+      'The actual amounts can’t be shown because an exchange rate is missing.';
+
   // Statistics
   static const navStatistics = 'Statistics';
   static const statsTitle = 'Statistics';

@@ -15,9 +15,9 @@ import '../utils/plan_math.dart';
 import '../widgets/emoji_icon.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/state_panel.dart';
-import '../widgets/stats_common.dart';
 import 'add_plan_category_dialog.dart';
 import '../widgets/plan_month_row.dart';
+import '../widgets/plan_month_switcher.dart';
 
 enum _Status { loading, error, ready }
 
@@ -295,7 +295,7 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
               ),
               const SizedBox(width: 16),
             ],
-            _MonthSwitcher(
+            PlanMonthSwitcher(
               title: _monthYear,
               subtitle: switcherSub,
               onPrev: _prevTarget == null ? null : () => _open(_prevTarget!),
@@ -1139,65 +1139,6 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
 }
 
 // ======================= small widgets =======================
-
-class _MonthSwitcher extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final VoidCallback? onPrev;
-  final VoidCallback? onNext;
-  final VoidCallback onTitle;
-  const _MonthSwitcher({
-    required this.title,
-    required this.subtitle,
-    required this.onPrev,
-    required this.onNext,
-    required this.onTitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        StatSquareButton(icon: Icons.chevron_left, onPressed: onPrev),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Tooltip(
-            message: AppStrings.seeAllPlans,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onTitle,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        StatSquareButton(icon: Icons.chevron_right, onPressed: onNext),
-      ],
-    );
-  }
-}
 
 class _InfoBanner extends StatelessWidget {
   final String message;
