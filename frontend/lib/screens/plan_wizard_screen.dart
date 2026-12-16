@@ -223,7 +223,7 @@ class _PlanWizardScreenState extends State<PlanWizardScreen> {
 
   // ---------- navigation ----------
 
-  Future<void> _leave([String to = '/plannings']) async {
+  Future<void> _leave([String? to]) async {
     final d = _draft;
     if (d != null && (_step > 0 || d.hasInput)) {
       final discard = await showDiscardPlanDialog(
@@ -233,7 +233,7 @@ class _PlanWizardScreenState extends State<PlanWizardScreen> {
       );
       if (discard != true || !mounted) return;
     }
-    if (mounted) context.go(to);
+    if (mounted) context.go(to ?? '/plannings?month=${widget.month}');
   }
 
   /// Number of things to fix on the spending step.
@@ -296,7 +296,7 @@ class _PlanWizardScreenState extends State<PlanWizardScreen> {
       }
       await widget.plans.confirm(d.month);
       if (!mounted) return;
-      context.go('/plannings', extra: 'saved');
+      context.go('/plannings?month=${d.month}', extra: 'saved');
     } on PlanSaveException catch (e) {
       if (!mounted) return;
       setState(() {

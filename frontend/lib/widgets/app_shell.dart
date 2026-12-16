@@ -72,6 +72,16 @@ class AppShell extends StatelessWidget {
         const Breadcrumb(AppStrings.breadcrumbCreatePlan),
       ];
     }
+    if (location.startsWith('/plannings/months')) {
+      return [
+        const Breadcrumb(AppStrings.breadcrumbDashboard),
+        Breadcrumb(
+          AppStrings.navPlannings,
+          onTap: () => context.go('/plannings'),
+        ),
+        const Breadcrumb(AppStrings.breadcrumbAllPlans),
+      ];
+    }
     if (location.startsWith('/plannings')) {
       return const [
         Breadcrumb(AppStrings.breadcrumbDashboard),

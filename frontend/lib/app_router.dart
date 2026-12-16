@@ -26,6 +26,10 @@ import 'screens/plannings_screen.dart';
 import 'package:intl/intl.dart';
 import 'data/plan_repository.dart';
 import 'screens/plan_wizard_screen.dart';
+import 'screens/plan_months_screen.dart';
+
+String? _validMonth(String? s) =>
+    (s != null && RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(s)) ? s : null;
 
 GoRouter buildRouter({
   required AuthSession session,
@@ -126,26 +130,35 @@ GoRouter buildRouter({
           ),
           GoRoute(
             path: '/plannings',
-            pageBuilder: (context, state) => NoTransitionPage(
-              child: PlanningsScreen(
-                plans: plans,
-                recurring: recurring,
-                wallets: wallets,
-                categories: categories,
-                openRecurring: state.uri.queryParameters['tab'] == 'recurring',
-                justSaved: state.extra == 'saved',
-              ),
-            ),
+            pageBuilder: (context, state) {
+              final month = _validMonth(state.uri.queryParameters['month']);
+              return NoTransitionPage(
+                child: PlanningsScreen(
+                  key: ValueKey(month ?? 'current'),
+                  plans: plans,
+                  recurring: recurring,
+                  wallets: wallets,
+                  categories: categories,
+                  month: month,
+                  openRecurring:
+                      state.uri.queryParameters['tab'] == 'recurring',
+                  justSaved: state.extra == 'saved',
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/plannings/months',
+            pageBuilder: (context, state) =>
+                NoTransitionPage(child: PlanMonthsScreen(plans: plans)),
           ),
           GoRoute(
             path: '/plannings/plan',
             pageBuilder: (context, state) {
               final q = state.uri.queryParameters;
-              final given = q['month'];
               final month =
-                  (given != null && RegExp(r'^\d{4}-\d{2}$').hasMatch(given))
-                  ? given
-                  : DateFormat('yyyy-MM').format(DateTime.now().toUtc());
+                  _validMonth(q['month']) ??
+                  DateFormat('yyyy-MM').format(DateTime.now().toUtc());
               final mode = switch (q['mode']) {
                 'edit' => PlanWizardMode.edit,
                 'copy' => PlanWizardMode.copy,

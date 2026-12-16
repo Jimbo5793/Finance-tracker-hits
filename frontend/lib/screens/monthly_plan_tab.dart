@@ -17,6 +17,7 @@ import '../widgets/primary_button.dart';
 import '../widgets/state_panel.dart';
 import '../widgets/stats_common.dart';
 import 'add_plan_category_dialog.dart';
+import '../widgets/plan_month_row.dart';
 
 enum _Status { loading, error, ready }
 
@@ -30,6 +31,9 @@ class MonthlyPlanTab extends StatefulWidget {
   final PlanRepository plans;
   final RecurringRepository recurring;
 
+  /// "yyyy-MM" of the month to show. Null shows the current month.
+  final String? month;
+
   /// The Monthly plan / Plan vs actual / Recurring switcher, drawn by the page.
   final Widget tabStrip;
 
@@ -41,6 +45,7 @@ class MonthlyPlanTab extends StatefulWidget {
     required this.plans,
     required this.recurring,
     required this.tabStrip,
+    this.month,
     this.justSaved = false,
   });
 
@@ -49,8 +54,13 @@ class MonthlyPlanTab extends StatefulWidget {
 }
 
 class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
+  static final _key = DateFormat('yyyy-MM');
+  static final _validMonth = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
+
   // The backend counts months in UTC.
   late final DateTime _today;
+  late final DateTime _currentFirst;
+  late final DateTime _viewFirst;
   late final String _month;
 
   _Status _status = _Status.loading;
@@ -60,6 +70,9 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
   List<RecurringOperation> _recurring = const [];
   List<_Past> _past = const [];
 
+  /// Months that have a plan, newest first. Decides how far back the arrow goes.
+  List<String> _planMonths = const [];
+
   bool _savedBanner = false;
   Timer? _timer;
 
@@ -68,7 +81,15 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
     super.initState();
     final now = DateTime.now().toUtc();
     _today = DateTime(now.year, now.month, now.day);
-    _month = DateFormat('yyyy-MM').format(_today);
+    _currentFirst = DateTime(_today.year, _today.month);
+    final given = widget.month;
+    _viewFirst = (given != null && _validMonth.hasMatch(given))
+        ? DateTime(
+            int.parse(given.substring(0, 4)),
+            int.parse(given.substring(5)),
+          )
+        : _currentFirst;
+    _month = _key.format(_viewFirst);
     if (widget.justSaved) {
       _savedBanner = true;
       _timer = Timer(const Duration(seconds: 8), () {
@@ -84,13 +105,32 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
     super.dispose();
   }
 
-  DateTime get _first => DateTime(_today.year, _today.month);
-  String get _monthName => DateFormat('MMMM').format(_first);
-  String get _monthYear => DateFormat('MMMM yyyy').format(_first);
-  int get _lastDay => DateTime(_today.year, _today.month + 1, 0).day;
-  DateTime get _prevFirst => DateTime(_today.year, _today.month - 1);
+  bool get _isCurrent => _viewFirst == _currentFirst;
+  bool get _isPast => _viewFirst.isBefore(_currentFirst);
+  bool get _isFuture => _viewFirst.isAfter(_currentFirst);
+
+  String get _monthName => DateFormat('MMMM').format(_viewFirst);
+  String get _monthYear => DateFormat('MMMM yyyy').format(_viewFirst);
+  int get _lastDay => DateTime(_viewFirst.year, _viewFirst.month + 1, 0).day;
+  DateTime get _prevFirst => DateTime(_viewFirst.year, _viewFirst.month - 1);
   String get _prevName => DateFormat('MMMM').format(_prevFirst);
-  String get _prevMonth => DateFormat('yyyy-MM').format(_prevFirst);
+  String get _prevMonth => _key.format(_prevFirst);
+
+  /// Back stops at the oldest month that has a plan.
+  DateTime? get _prevTarget {
+    if (_planMonths.isEmpty) return null;
+    return _month.compareTo(_planMonths.last) <= 0 ? null : _prevFirst;
+  }
+
+  /// Forward stops one year after the current month.
+  DateTime? get _nextTarget {
+    final limit = DateTime(_currentFirst.year, _currentFirst.month + 12);
+    final next = DateTime(_viewFirst.year, _viewFirst.month + 1);
+    return next.isAfter(limit) ? null : next;
+  }
+
+  void _open(DateTime first) =>
+      context.go('/plannings?month=${_key.format(first)}');
 
   Future<T> _soft<T>(Future<T> f, T fallback) async {
     try {
@@ -107,17 +147,27 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
     });
     try {
       final plan = await widget.plans.getPlan(_month);
+      final list = await _soft<List<PlanListItem>>(
+        widget.plans.getPlans(),
+        const [],
+      );
+      final planMonths = [for (final p in list) p.month];
       Plan? prev;
       var recurring = const <RecurringOperation>[];
       var past = const <_Past>[];
       if (plan.hasPlan) {
-        recurring = await _soft<List<RecurringOperation>>(
-          widget.recurring.getAll(),
-          const [],
-        );
-      } else {
+        // "Next payment" only makes sense in the running month.
+        if (_isCurrent) {
+          recurring = await _soft<List<RecurringOperation>>(
+            widget.recurring.getAll(),
+            const [],
+          );
+        }
+      } else if (!_isPast) {
         prev = await _soft<Plan?>(_loadPrev(), null);
-        past = await _soft<List<_Past>>(_loadPast(), const []);
+        if (_isCurrent) {
+          past = await _soft<List<_Past>>(_loadPast(planMonths), const []);
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -125,6 +175,7 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
         _prev = prev;
         _recurring = recurring;
         _past = past;
+        _planMonths = planMonths;
         _status = _Status.ready;
       });
     } on PlanLoadException catch (e) {
@@ -143,11 +194,10 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
 
   /// The latest months before this one that have a plan. Each one is asked for
   /// separately, because the list does not carry what was spent.
-  Future<List<_Past>> _loadPast() async {
-    final list = await widget.plans.getPlans();
+  Future<List<_Past>> _loadPast(List<String> planMonths) async {
     final months = [
-      for (final p in list)
-        if (p.month.compareTo(_month) < 0) p.month,
+      for (final m in planMonths)
+        if (m.compareTo(_month) < 0) m,
     ].take(6).toList();
     final plans = await Future.wait([
       for (final m in months) _soft<Plan?>(widget.plans.getPlan(m), null),
@@ -173,16 +223,25 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
   Widget build(BuildContext context) {
     final plan = _status == _Status.ready ? _plan : null;
     final hasPlan = plan != null && plan.hasPlan;
-    final range = '${DateFormat('MMM').format(_first)} 1–$_lastDay';
+    final range = '${DateFormat('MMM').format(_viewFirst)} 1–$_lastDay';
     final subtitle = hasPlan
         ? AppStrings.planSubtitle(_monthName) +
               (_savedBanner ? AppStrings.planSavedJustNow : '')
-        : AppStrings.planSubtitleNone;
-    final switcherSub = _status != _Status.ready
-        ? range
-        : (hasPlan
-              ? AppStrings.planRangeDay(range, _today.day, _lastDay)
-              : AppStrings.planRangeNone(range));
+        : (_isPast
+              ? AppStrings.planSubtitleClosed
+              : AppStrings.planSubtitleNone);
+    final String switcherSub;
+    if (_status != _Status.ready) {
+      switcherSub = range;
+    } else if (_isPast) {
+      switcherSub = AppStrings.planRangeClosed(range);
+    } else if (!hasPlan) {
+      switcherSub = AppStrings.planRangeNone(range);
+    } else if (_isFuture) {
+      switcherSub = AppStrings.planRangeUpcoming(range);
+    } else {
+      switcherSub = AppStrings.planRangeDay(range, _today.day, _lastDay);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,7 +275,8 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
             ),
             if (hasPlan && !plan.closed) ...[
               OutlinedButton.icon(
-                onPressed: () => context.go('/plannings/plan?mode=edit'),
+                onPressed: () =>
+                    context.go('/plannings/plan?mode=edit&month=$_month'),
                 icon: const Icon(Icons.edit_outlined, size: 16),
                 label: const Text(AppStrings.editPlan),
                 style: OutlinedButton.styleFrom(
@@ -235,12 +295,22 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
               ),
               const SizedBox(width: 16),
             ],
-            _MonthSwitcher(title: _monthYear, subtitle: switcherSub),
+            _MonthSwitcher(
+              title: _monthYear,
+              subtitle: switcherSub,
+              onPrev: _prevTarget == null ? null : () => _open(_prevTarget!),
+              onNext: _nextTarget == null ? null : () => _open(_nextTarget!),
+              onTitle: () => context.go('/plannings/months'),
+            ),
           ],
         ),
         if (_savedBanner && hasPlan) ...[
           const SizedBox(height: 24),
           _SavedBanner(message: AppStrings.planSavedBanner(_monthName)),
+        ],
+        if (hasPlan && _isPast) ...[
+          const SizedBox(height: 24),
+          _InfoBanner(message: AppStrings.planClosedBanner(_monthName)),
         ],
         const SizedBox(height: 28),
         widget.tabStrip,
@@ -281,7 +351,52 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
 
   // ---------- no plan yet ----------
 
+  /// A closed month without a plan: nothing can be created for it any more.
+  Widget _closedEmpty() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: AppColors.iconTile,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Icon(
+              Icons.event_busy_outlined,
+              size: 30,
+              color: AppColors.iconTileIcon,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            AppStrings.planNoneClosedTitle(_monthName),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            AppStrings.planNoneClosedMessage,
+            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _noPlan(Plan plan) {
+    if (_isPast) return _closedEmpty();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -317,11 +432,13 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
                   PrimaryButton(
                     label: AppStrings.createPlan(_monthName),
                     icon: Icons.add,
-                    onPressed: () => context.go('/plannings/plan?mode=create'),
+                    onPressed: () =>
+                        context.go('/plannings/plan?mode=create&month=$_month'),
                   ),
                   if (_prev != null)
                     OutlinedButton.icon(
-                      onPressed: () => context.go('/plannings/plan?mode=copy'),
+                      onPressed: () =>
+                          context.go('/plannings/plan?mode=copy&month=$_month'),
                       icon: const Icon(Icons.refresh, size: 16),
                       label: Text(AppStrings.startFromPrevious(_prevName)),
                       style: OutlinedButton.styleFrom(
@@ -373,111 +490,13 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
           ),
           for (final p in _past) ...[
             const Divider(height: 1, color: AppColors.border),
-            _pastRow(p),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _pastRow(_Past p) {
-    final plan = p.plan;
-    final cur = plan.currency;
-    final goal = plan.savingsTarget;
-    final saved = plan.result;
-    final reached = goal != null && saved != null && saved >= goal;
-    final month = DateFormat('MMMM yyyy').format(
-      DateTime(
-        int.parse(p.month.substring(0, 4)),
-        int.parse(p.month.substring(5)),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  month,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  AppStrings.pastSpent(
-                    plan.spent == null ? '—' : formatBalance(plan.spent!),
-                    formatBalance(plan.plannedSpending),
-                  ),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (saved != null)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  AppStrings.pastSaved(formatBalance(saved), cur),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: goal == null
-                        ? AppColors.textPrimary
-                        : (reached ? AppColors.income : AppColors.expense),
-                  ),
-                ),
-                if (goal != null)
-                  Text(
-                    AppStrings.pastGoal(formatBalance(goal)),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          if (goal != null && saved != null) ...[
-            const SizedBox(width: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: reached
-                    ? AppColors.successBanner
-                    : AppColors.errorBannerBackground,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                reached ? AppStrings.goalReached : AppStrings.goalMissed,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: reached ? AppColors.income : AppColors.expense,
-                ),
-              ),
+            PlanMonthRow(
+              month: p.month,
+              plan: p.plan,
+              kind: PlanMonthKind.past,
+              onView: () => context.go('/plannings?month=${p.month}'),
             ),
           ],
-          const SizedBox(width: 18),
-          // Opens the month in US36. Nothing happens yet.
-          const MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: Text(
-              '${AppStrings.viewPlan} ›',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -500,8 +519,10 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
     final expected = plan.expectedIncome;
     final goal = plan.savingsTarget;
 
-    final daysLeft = _lastDay - _today.day;
-    final leftSub = leftToSpend <= 0
+    final daysLeft = _isFuture ? _lastDay : _lastDay - _today.day;
+    final leftSub = _isPast
+        ? AppStrings.planMonthClosedShort
+        : leftToSpend <= 0
         ? AppStrings.planNothingLeft
         : (daysLeft > 0
               ? AppStrings.planPerDay(
@@ -521,7 +542,9 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
         currency: cur,
         progress: expected > 0 ? received / expected : 0,
         progressColor: AppColors.income,
-        sub: AppStrings.planReceivedSoFar(formatBalance(received)),
+        sub: _isPast
+            ? AppStrings.planReceivedTotal(formatBalance(received))
+            : AppStrings.planReceivedSoFar(formatBalance(received)),
       ),
       _StatCard(
         icon: Icons.savings_outlined,
@@ -1025,9 +1048,16 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
 
   /// "On track" unless the month's spending is already above what is available
   /// (income minus the goal), which means the goal is being eaten into.
+  /// Running month: "On track" unless spending is already above what is available
+  /// (income minus the goal). Closed month: the goal was reached or it was not.
   Widget _goalCard(Plan plan) {
     final goal = plan.savingsTarget;
-    final offTrack = plan.spent != null && plan.spent! > plan.availableToSpend;
+    final bad = plan.closed
+        ? (goal == null || plan.result == null || plan.result! < goal)
+        : (plan.spent != null && plan.spent! > plan.availableToSpend);
+    final chipText = plan.closed
+        ? (bad ? AppStrings.goalMissed : AppStrings.goalReached)
+        : (bad ? AppStrings.goalOffTrack : AppStrings.goalOnTrack);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -1058,16 +1088,16 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: offTrack
+                    color: bad
                         ? AppColors.errorBannerBackground
                         : const Color(0xFFD6EBDD),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    offTrack ? AppStrings.goalOffTrack : AppStrings.goalOnTrack,
+                    chipText,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: offTrack ? AppColors.expense : AppColors.income,
+                      color: bad ? AppColors.expense : AppColors.income,
                     ),
                   ),
                 ),
@@ -1113,40 +1143,95 @@ class _MonthlyPlanTabState extends State<MonthlyPlanTab> {
 class _MonthSwitcher extends StatelessWidget {
   final String title;
   final String subtitle;
-  const _MonthSwitcher({required this.title, required this.subtitle});
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+  final VoidCallback onTitle;
+  const _MonthSwitcher({
+    required this.title,
+    required this.subtitle,
+    required this.onPrev,
+    required this.onNext,
+    required this.onTitle,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Both arrows come to life with US36. Nothing happens yet.
-        StatSquareButton(icon: Icons.chevron_left, onPressed: () {}),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+        StatSquareButton(icon: Icons.chevron_left, onPressed: onPrev),
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Tooltip(
+            message: AppStrings.seeAllPlans,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTitle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-        StatSquareButton(icon: Icons.chevron_right, onPressed: () {}),
+        StatSquareButton(icon: Icons.chevron_right, onPressed: onNext),
       ],
+    );
+  }
+}
+
+class _InfoBanner extends StatelessWidget {
+  final String message;
+  const _InfoBanner({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: AppColors.summaryTile,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.lock_outline,
+            size: 18,
+            color: AppColors.textPrimary,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

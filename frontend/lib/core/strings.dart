@@ -677,6 +677,33 @@ class AppStrings {
   static const noCategoriesToAdd =
       'Every expense category already has a limit in this plan.';
 
+  // Months (planning and statistics)
+  static const breadcrumbAllPlans = 'All plans';
+  static const seeAllPlans = 'See all plans';
+  static const planSubtitleClosed = 'Closed months can’t be planned any more.';
+  static String planRangeClosed(String range) => '$range · Closed';
+  static String planRangeUpcoming(String range) => '$range · Upcoming';
+  static String planClosedBanner(String month) =>
+      '$month is closed. You can look at this plan, but it can’t be changed.';
+  static String planNoneClosedTitle(String month) => 'No plan for $month';
+  static const planNoneClosedMessage =
+      'This month is over, so a plan can’t be made for it.';
+  static const planMonthClosedShort = 'Month closed';
+  static String planReceivedTotal(String amount) => '$amount received';
+  static const allPlansTitle = 'All plans';
+  static const allPlansSubtitle = 'Every month you have planned, newest first.';
+  static const backToPlan = 'Back to plan';
+  static const noPlansTitle = 'No plans yet';
+  static const noPlansMessage =
+      'Create your first plan from the Monthly plan tab.';
+  static const goToMonthlyPlan = 'Go to Monthly plan';
+  static const monthCurrent = 'Current';
+  static const monthUpcoming = 'Upcoming';
+  static String upcomingSub(String planned, String income) =>
+      'Planned $planned · Expected income $income';
+  static String planGoalLine(String amount, String currency) =>
+      'Goal $amount $currency';
+
   // Statistics
   static const navStatistics = 'Statistics';
   static const statsTitle = 'Statistics';

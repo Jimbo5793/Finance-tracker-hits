@@ -24,6 +24,7 @@ class PlanningsScreen extends StatefulWidget {
 
   /// Set by the wizard right after it saved a plan.
   final bool justSaved;
+  final String? month;
 
   const PlanningsScreen({
     super.key,
@@ -33,6 +34,7 @@ class PlanningsScreen extends StatefulWidget {
     required this.categories,
     this.openRecurring = false,
     this.justSaved = false,
+    this.month,
   });
 
   @override
@@ -61,6 +63,7 @@ class _PlanningsScreenState extends State<PlanningsScreen> {
           recurring: widget.recurring,
           tabStrip: _tabStrip(),
           justSaved: widget.justSaved,
+          month: widget.month,
         ),
       );
     }
