@@ -16,6 +16,7 @@ import 'data/settings_repository.dart';
 import 'data/statistics_repository.dart';
 import 'data/rate_history_repository.dart';
 import 'data/recurring_repository.dart';
+import 'data/plan_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -127,6 +128,11 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
             client: client,
           ),
       rateHistory: RateHistoryRepository(
+        baseUrl: baseUrl,
+        tokenProvider: token,
+        client: client,
+      ),
+      plans: PlanRepository(
         baseUrl: baseUrl,
         tokenProvider: token,
         client: client,

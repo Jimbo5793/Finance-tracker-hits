@@ -65,6 +65,15 @@ class AppColors {
   static const chipBackground = Color(0xFFEFF2EE);
   static const highlight = Color(0xFFFFF200);
 
+  // Plannings
+  static const draftBackground = Color(0xFFFDF3DC);
+  static const draftText = Color(0xFF9A5B00);
+  static const warningTile = Color(0xFFFFF1D6);
+  static const warningIcon = Color(0xFFB06A00);
+  static const planSpending = Color(0xFF8FB89E);
+  static const planRemaining = Color(0xFFDDE6E0);
+  static const overRowBackground = Color(0xFFFEF3F1);
+
   // Form errors
   static const errorText = Color(0xFFB42318);
   static const errorBorder = Color(0xFFE5736C);

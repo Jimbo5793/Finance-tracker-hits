@@ -343,9 +343,9 @@ class AppStrings {
       'Could not reach the server. Please try again.';
   static const sessionExpiredTitle = 'Your session has timed out';
   static const sessionExpiredMessage =
-    'Recent changes are not saved\nPlease login again to continue';
+      'Recent changes are not saved\nPlease login again to continue';
   static const sessionExpiredOk = 'OK';
-  
+
   // Settings
   static const navSettings = 'Settings';
   static const settingsTitle = 'Settings';
@@ -371,9 +371,11 @@ class AppStrings {
       'Exchange rates for your main currency over the past months, and every time you changed it.';
   static const viewCurrencyHistory = 'View currency history';
   static const settingsNotifications = 'Notifications';
-  static const settingsNotificationsSubtitle = 'Choose what we remind you about.';
+  static const settingsNotificationsSubtitle =
+      'Choose what we remind you about.';
   static const notifyPlan = 'Plan reminders';
-  static const notifyPlanNote = "Remind me to create next month's plan on the 1st.";
+  static const notifyPlanNote =
+      "Remind me to create next month's plan on the 1st.";
   static const notifyLimit = 'Category limit alerts';
   static const notifyLimitNote =
       'Tell me when a category reaches 80% of its planned limit.';
@@ -452,9 +454,8 @@ class AppStrings {
   static String recurringPausedCount(int n) => '$n paused';
   static String recurringOnDay(String title, String day) =>
       '$title on the $day';
-  static String recurringIn(int days) => days <= 0
-      ? 'today'
-      : (days == 1 ? 'tomorrow' : 'in $days days');
+  static String recurringIn(int days) =>
+      days <= 0 ? 'today' : (days == 1 ? 'tomorrow' : 'in $days days');
 
   static const scheduledOperations = 'Scheduled operations';
   static String scheduledSubtitle(int n) =>
@@ -477,7 +478,8 @@ class AppStrings {
   static const recurringEmptyMessage =
       'Schedule rent, a salary or a subscription once, and it is recorded for you.';
   static const newRecurringOperation = 'New recurring operation';
-  static const recurringLoadFailed = 'Could not load your recurring operations.';
+  static const recurringLoadFailed =
+      'Could not load your recurring operations.';
   static const recurringLoading = 'Loading recurring operations...';
   static const recurringNoMatch = 'No operations in this view.';
   static String recurringScheduled(String title, String amount, String date) =>
@@ -533,6 +535,148 @@ class AppStrings {
   static const errorEndDateRequired = 'Pick an end date.';
   static const errorPayments = 'Enter a whole number from 1 to 1000.';
 
+  // Plans
+  static const planSubtitleNone = 'Plan each month before it starts.';
+  static String planSubtitle(String month) => 'Your plan for $month';
+  static String createPlan(String month) => 'Create $month plan';
+  static String editPlanTitle(String month) => 'Edit $month plan';
+  static String startFromPrevious(String month) => 'Start from $month’s plan';
+  static const editPlan = 'Edit plan';
+  static String monthDraft(String monthYear) => '$monthYear · Draft';
+  static String monthEditing(String monthYear) => '$monthYear · Editing';
+  static String stepOf(int n) => 'STEP $n OF 4';
+  static const stepCompleted = 'Completed';
+  static String stepInProgress(int n) => 'Step $n · In progress';
+  static String stepN(int n) => 'Step $n';
+  static const stepIncome = 'Expected income';
+  static const stepSavings = 'Savings goal';
+  static const stepSpending = 'Spending plan';
+  static const stepReview = 'Review & confirm';
+  static const planStep1Title = 'How much do you expect to receive?';
+  static const planStep2Title = 'Set your savings goal';
+  static const planStep3Title = 'Plan your spending';
+  static const planStep4Title = 'Review and confirm your plan';
+  static String useAmountsFrom(String month) => 'Use $month amounts';
+  static String copyLimitsFrom(String month) => 'Copy $month limits';
+  static String planNoPrevious(String month) =>
+      'There is no plan for $month to copy from.';
+  static const planNothingToCopy = 'Nothing to copy for these categories.';
+  static const addIncomeCategory = '+ Add income category';
+  static const addExpenseCategory = '+ Add expense category';
+  static const allCategoriesInPlan = 'All categories are already in your plan.';
+  static const totalExpectedIncome = 'Total expected income';
+  static const totalPlanned = 'Total planned';
+  static const planBack = 'Back';
+  static const planContinue = 'Continue';
+  static const planContinueReview = 'Continue to review';
+  static const planConfirmSave = 'Confirm and save plan';
+  static const planSaving = 'Saving plan...';
+  static const planAmountHint = '0.00';
+  static const planErrorIncomeEmpty =
+      'Enter an expected amount, or remove this category.';
+  static const planErrorLimitEmpty = 'Enter a limit, or remove this category.';
+  static const planErrorNumbers = 'Use numbers only, e.g. 450.00.';
+  static String planFieldsNeedAttention(int n) =>
+      '$n ${n == 1 ? 'field needs' : 'fields need'} your attention';
+  static const planIncomeFixMessage =
+      "Enter a valid amount for every income category in your plan, or remove the ones you don't need.";
+  static String planNeedsFixes(int n) =>
+      'Your plan needs $n ${n == 1 ? 'fix' : 'fixes'}';
+  static String planOverBy(String amount, String currency) =>
+      "You've planned $amount $currency more than you have available";
+  static String planBelowRecurring(String names) =>
+      '$names ${names.contains(',') ? 'are' : 'is'} lower than a recurring payment in that category';
+  static const planFillLimits =
+      'Enter a valid limit for every category, or remove the ones you don’t need';
+  static String planErrorBelowRecurring(
+    String what,
+    String amount,
+    String currency,
+  ) => "Can't be lower than $what ($amount $currency).";
+  static String planRecurringCounted(int n) =>
+      '$n recurring ${n == 1 ? 'payment is' : 'payments are'} already counted in your limits. Limits can’t go below them.';
+  static const planManage = 'Manage';
+  static const planSavingsLabel = 'Savings goal';
+  static String planSavingsOverIncome(String amount, String currency) =>
+      'Your savings goal can’t be more than your expected income ($amount $currency). Lower the goal, or go back and add income.';
+  static String planLastMonthSaved(
+    String planned,
+    String saved,
+    String currency,
+  ) =>
+      'Last month you planned to save $planned $currency and actually saved $saved $currency.';
+  static const planSummary = 'Plan summary';
+  static String planSummaryLive(String monthYear) =>
+      '$monthYear · updates as you type';
+  static const sumExpectedIncome = 'Expected income';
+  static const sumSavingsGoal = '− Savings goal';
+  static const sumAvailable = 'Available to spend';
+  static const sumPlanned = '− Planned spending';
+  static const sumLeft = 'Left to allocate';
+  static String sumSavingsPct(int p) => 'Savings $p%';
+  static String sumSpendingPct(int p) => 'Spending $p%';
+  static String sumOverPct(int p) => 'Over-planned $p%';
+  static String sumNotPlannedPct(int p) => 'Not planned yet $p%';
+  static const reviewEdit = 'Edit';
+  static const reviewTotal = 'Total';
+  static const reviewNoGoal = 'No savings goal set.';
+  static const reviewGoalRow = 'Amount to set aside';
+  static const planSaveFailed = 'Could not save your plan. Try again.';
+  static const planLoadFailed = 'Could not load the plan.';
+  static const discardTitle = 'Discard this plan?';
+  static String discardMessage(int done, String month) =>
+      'You’ve completed $done of 4 steps. If you leave now, your $month plan won’t be saved and you’ll start again next time.';
+  static const keepEditing = 'Keep editing';
+  static const discardPlan = 'Discard plan';
+  static const breadcrumbCreatePlan = 'Create plan';
+  static String planSavedBanner(String month) =>
+      'Your $month plan is saved. We’ll compare it with your real transactions as they come in.';
+  static const planSavedJustNow = ' · saved just now';
+  static String planRangeDay(String range, int day, int last) =>
+      '$range · Day $day of $last';
+  static String planRangeNone(String range) => '$range · No plan yet';
+  static const planExpectedIncomeCard = 'Expected income';
+  static String planReceivedSoFar(String amount) => '$amount received so far';
+  static String planPctOfIncome(int p) => '$p% of expected income';
+  static const planNoGoal = 'No savings goal set';
+  static const planPlannedSpendingCard = 'Planned spending';
+  static String planSpentAmount(String amount) => '$amount spent';
+  static const planLeftToSpend = 'Left to spend this month';
+  static String planPerDay(String amount, String currency, int days) =>
+      '$amount $currency per day for the next $days ${days == 1 ? 'day' : 'days'}';
+  static const planNothingLeft = 'Nothing left to spend';
+  static const planLastDay = 'Last day of the month';
+  static const spendingPlan = 'Spending plan';
+  static String categoriesOver(int n) =>
+      '$n ${n == 1 ? 'category' : 'categories'} over plan';
+  static const colPlanned = 'PLANNED';
+  static const colSpent = 'SPENT';
+  static const colProgress = 'PROGRESS';
+  static const colLeft = 'LEFT';
+  static const addCategoryToPlan = '+ Add category to plan';
+  static const planIncomePanelSub = 'Received vs. expected per income category';
+  static const totalExpected = 'Total expected';
+  static String nextPayment(String date) => 'Next payment ~$date';
+  static const goalOnTrack = 'On track';
+  static const goalOffTrack = 'Off track';
+  static const pastPlans = 'Past plans';
+  static String pastSpent(String spent, String planned) =>
+      'Spent $spent of $planned planned';
+  static String pastSaved(String amount, String currency) =>
+      'Saved $amount $currency';
+  static String pastGoal(String amount) => 'Goal $amount';
+  static const goalReached = 'Goal reached';
+  static const goalMissed = 'Goal missed';
+  static const viewPlan = 'View';
+  static const addToPlanTitle = 'Add category to plan';
+  static const addToPlanSubtitle =
+      'Set a limit for another expense category this month.';
+  static const addToPlanButton = 'Add to plan';
+  static const fieldLimit = 'Limit';
+  static const errorLimitRequired = 'Enter a limit.';
+  static const noCategoriesToAdd =
+      'Every expense category already has a limit in this plan.';
+
   // Statistics
   static const navStatistics = 'Statistics';
   static const statsTitle = 'Statistics';
@@ -556,8 +700,10 @@ class AppStrings {
   static const statsAvgSpending = 'Avg. monthly spending';
   static const statsLoading = 'Loading...';
   static const statsLoadFailed = 'Could not load this section.';
-  static String statsCategories(int n) => '$n ${n == 1 ? 'category' : 'categories'}';
-  static String statsTransactions(int n) => '$n ${n == 1 ? 'transaction' : 'transactions'}';
+  static String statsCategories(int n) =>
+      '$n ${n == 1 ? 'category' : 'categories'}';
+  static String statsTransactions(int n) =>
+      '$n ${n == 1 ? 'transaction' : 'transactions'}';
   static String statsOf(int a, int b) => '$a of $b';
 
   // --- Edit and delete wallet
@@ -575,8 +721,10 @@ class AppStrings {
   static const deleteWalletTitle = 'Delete Wallet';
   static const deleteWalletMessage =
       'Are you sure you want to delete this wallet? This action cannot be undone.';
-  static const walletHasOperations = 'This wallet has operations, so it cannot be deleted.';
-  static const deleteWalletFailed = 'Could not delete the wallet. Please try again.';
+  static const walletHasOperations =
+      'This wallet has operations, so it cannot be deleted.';
+  static const deleteWalletFailed =
+      'Could not delete the wallet. Please try again.';
   static const walletGone = 'This wallet no longer exists.';
   static const deleteAction = 'Delete';
   static const closeAction = 'Close';
@@ -594,18 +742,21 @@ class AppStrings {
   static const editCategoryTitle = 'Edit category';
   static const editCategorySubtitle = 'Update the name of this category.';
   static const fieldCategoryNameEdit = 'Category name';
-  static const helperEditCategory = 'Your subcategories will stay in this category.';
+  static const helperEditCategory =
+      'Your subcategories will stay in this category.';
   static const categoryGone = 'This category no longer exists.';
   static String categoryUpdated(String name) => 'Category “$name” was updated.';
 
   static const deleteCategoryTitle = 'Delete category?';
   static String deleteCategoryMessage(String name, int subcategories) =>
       subcategories == 0
-          ? 'Delete “$name”? This cannot be undone.'
-          : 'Delete “$name” and its $subcategories ${subcategories == 1 ? 'subcategory' : 'subcategories'}? This cannot be undone.';
+      ? 'Delete “$name”? This cannot be undone.'
+      : 'Delete “$name” and its $subcategories ${subcategories == 1 ? 'subcategory' : 'subcategories'}? This cannot be undone.';
   static const deleteCategoryAction = 'Delete category';
-  static const categoryInUse = 'This category has operations, so it cannot be deleted.';
-  static const deleteCategoryFailed = 'Could not delete the category. Please try again.';
+  static const categoryInUse =
+      'This category has operations, so it cannot be deleted.';
+  static const deleteCategoryFailed =
+      'Could not delete the category. Please try again.';
   static String categoryDeleted(String name) => 'Category “$name” was deleted.';
 
   static const categoriesReorderFailed =
@@ -634,11 +785,13 @@ class AppStrings {
   static const recoverFieldConfirmPassword = 'Confirm new password';
   static const recoverHintPassword = 'Enter your password';
   static const recoverSavePassword = 'Save password';
-  static const recoverEmailNotRegistered = 'Cannot find account associated with this email.';
+  static const recoverEmailNotRegistered =
+      'Cannot find account associated with this email.';
   static const recoverCodeWrong = 'Invalid recovery code.';
   static const recoverCodeUnusable =
       'This recovery code can no longer be used. Request a new one.';
-  static const recoverDone = 'Your password was changed. Log in with the new password.';
+  static const recoverDone =
+      'Your password was changed. Log in with the new password.';
 
   // --- Currency history
   static const backToSettings = 'Back to Settings';

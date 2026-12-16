@@ -23,6 +23,9 @@ import 'screens/currency_history_screen.dart';
 import 'widgets/app_shell.dart';
 import 'data/recurring_repository.dart';
 import 'screens/plannings_screen.dart';
+import 'package:intl/intl.dart';
+import 'data/plan_repository.dart';
+import 'screens/plan_wizard_screen.dart';
 
 GoRouter buildRouter({
   required AuthSession session,
@@ -35,6 +38,7 @@ GoRouter buildRouter({
   required StatisticsRepository statistics,
   required RateHistoryRepository rateHistory,
   required RecurringRepository recurring,
+  required PlanRepository plans,
 }) {
   final shell = ShellController();
   Future<void> logOut() async {
@@ -124,11 +128,40 @@ GoRouter buildRouter({
             path: '/plannings',
             pageBuilder: (context, state) => NoTransitionPage(
               child: PlanningsScreen(
+                plans: plans,
                 recurring: recurring,
                 wallets: wallets,
                 categories: categories,
+                openRecurring: state.uri.queryParameters['tab'] == 'recurring',
+                justSaved: state.extra == 'saved',
               ),
             ),
+          ),
+          GoRoute(
+            path: '/plannings/plan',
+            pageBuilder: (context, state) {
+              final q = state.uri.queryParameters;
+              final given = q['month'];
+              final month =
+                  (given != null && RegExp(r'^\d{4}-\d{2}$').hasMatch(given))
+                  ? given
+                  : DateFormat('yyyy-MM').format(DateTime.now().toUtc());
+              final mode = switch (q['mode']) {
+                'edit' => PlanWizardMode.edit,
+                'copy' => PlanWizardMode.copy,
+                _ => PlanWizardMode.create,
+              };
+              return NoTransitionPage(
+                child: PlanWizardScreen(
+                  key: ValueKey('$month-${mode.name}'),
+                  plans: plans,
+                  recurring: recurring,
+                  wallets: wallets,
+                  month: month,
+                  mode: mode,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/statistics',

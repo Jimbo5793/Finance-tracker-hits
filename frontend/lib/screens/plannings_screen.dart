@@ -3,24 +3,36 @@ import 'package:flutter/material.dart';
 import '../core/colors.dart';
 import '../core/strings.dart';
 import '../data/category_repository.dart';
+import '../data/plan_repository.dart';
 import '../data/recurring_repository.dart';
 import '../data/wallet_repository.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/primary_button.dart';
+import 'monthly_plan_tab.dart';
 import 'recurring_tab.dart';
 
 enum _PlanTab { monthly, vsActual, recurring }
 
 class PlanningsScreen extends StatefulWidget {
+  final PlanRepository plans;
   final RecurringRepository recurring;
   final WalletRepository wallets;
   final CategoryRepository categories;
 
+  /// "/plannings?tab=recurring" opens the Recurring tab.
+  final bool openRecurring;
+
+  /// Set by the wizard right after it saved a plan.
+  final bool justSaved;
+
   const PlanningsScreen({
     super.key,
+    required this.plans,
     required this.recurring,
     required this.wallets,
     required this.categories,
+    this.openRecurring = false,
+    this.justSaved = false,
   });
 
   @override
@@ -28,8 +40,9 @@ class PlanningsScreen extends StatefulWidget {
 }
 
 class _PlanningsScreenState extends State<PlanningsScreen> {
-  // Recurring is the only built tab for now. Monthly plan comes with US35.
-  _PlanTab _tab = _PlanTab.recurring;
+  late _PlanTab _tab = widget.openRecurring
+      ? _PlanTab.recurring
+      : _PlanTab.monthly;
   final _recurringKey = GlobalKey<RecurringTabState>();
 
   String _label(_PlanTab tab) => switch (tab) {
@@ -40,6 +53,18 @@ class _PlanningsScreenState extends State<PlanningsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The Monthly plan tab draws its own header (month switcher, Edit plan).
+    if (_tab == _PlanTab.monthly) {
+      return PageBody(
+        child: MonthlyPlanTab(
+          plans: widget.plans,
+          recurring: widget.recurring,
+          tabStrip: _tabStrip(),
+          justSaved: widget.justSaved,
+        ),
+      );
+    }
+
     return PageBody(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,15 +114,18 @@ class _PlanningsScreenState extends State<PlanningsScreen> {
   }
 
   Widget _tabStrip() {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.segmentedBackground,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [for (final t in _PlanTab.values) _tabButton(t)],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: AppColors.segmentedBackground,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [for (final t in _PlanTab.values) _tabButton(t)],
+        ),
       ),
     );
   }
